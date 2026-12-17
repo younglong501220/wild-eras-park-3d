@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { DinoEntity, FacilityKey, FinancialSummary, GameSnapshot } from '../types';
+import { Celebration, DinoEntity, FacilityKey, FinancialSummary, GameSnapshot } from '../types';
 import { VisitorExclaimKind } from '../soundEffects';
 import { Visitor } from '../Visitor';
 
@@ -41,6 +41,7 @@ export interface EngineCallbacks {
   onOpenGateSettings?: () => void;
   onOpenArena?: () => void;
   onSelectAnimal?: (animalId: number) => void;
+  onCelebrate?: (c: Celebration) => void;
   onFloatingText: (screenX: number, screenY: number, text: string, variant: 'ticket' | 'shop') => void;
 }
 

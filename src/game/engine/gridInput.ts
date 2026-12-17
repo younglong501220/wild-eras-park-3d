@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { DINO_SPECIES, FACILITY_CONFIGS, FENCE_COST, GRID_SIZE } from '../config';
 import { createDinosaurShell } from '../dinosaurFactory';
 import { createFenceMesh, refreshFenceAndNeighbors } from '../propFactory';
-import { DinoEntity } from '../types';
+import { DinoEntity, DinoSpeciesConfig } from '../types';
 import { gridToWorld, isEntranceCell } from '../worldBuilder';
 import { isStreetCell, plotAt, zoneOf } from '../land';
 
@@ -100,9 +100,10 @@ export const gridInputMethods = {
       const hasObj =
         this.grid[gx][gz] !== null ||
         this.findDinoAtCell(gx, gz) !== null ||
-        this.findAnimalAtCell(gx, gz) !== null;
+        this.findAnimalAtCell(gx, gz) !== null ||
+        this.findEggAtCell(gx, gz) !== null;
       mat.color.setHex(hasObj ? 0xf59e0b : 0x64748b);
-    } else if (this.activeTool === 'dino') {
+    } else if (this.activeTool === 'dino' || this.activeTool === 'egg') {
       const ok =
         this.canBuildAtCell(gx, gz) &&
         this.checkDinoEnclosureCompatibility(gx, gz, this.selectedDinoType).ok;
@@ -214,6 +215,7 @@ export const gridInputMethods = {
     if (this.grid[gx][gz] !== null) return false;
     if (this.findDinoAtCell(gx, gz) !== null) return false;
     if (this.findAnimalAtCell(gx, gz) !== null) return false;
+    if (this.findEggAtCell(gx, gz) !== null) return false;
     return true;
   },
   handleGridClick(this: ParkEngine, gx: number, gz: number): void {
@@ -278,6 +280,12 @@ export const gridInputMethods = {
         return;
       }
 
+      const egg = this.findEggAtCell(gx, gz);
+      if (egg) {
+        this.removeEgg(egg, true);
+        return;
+      }
+
       this.callbacks.onToast('此格沒有可拆除的設施、恐龍或動物', 'warn');
       return;
     }
@@ -307,7 +315,7 @@ export const gridInputMethods = {
       return;
     }
 
-    if (tool === 'dino' && zoneOf(gx) !== 'dino') {
+    if ((tool === 'dino' || tool === 'egg') && zoneOf(gx) !== 'dino') {
       this.callbacks.onToast('恐龍只能放在右邊的恐龍區', 'warn');
       return;
     }
@@ -367,6 +375,11 @@ export const gridInputMethods = {
       return;
     }
 
+    if (tool === 'egg') {
+      this.buyEggAt(gx, gz);
+      return;
+    }
+
     if (tool === 'dino') {
       if (!this.unlockedSpeciesIds.has(this.selectedDinoType)) {
         const lockedCfg = DINO_SPECIES[this.selectedDinoType];
@@ -391,11 +404,27 @@ export const gridInputMethods = {
       }
 
       this.money -= cfg.cost;
-      const { rootGroup: dinoMesh, bodyRig, animParts } = createDinosaurShell(cfg.id);
-      const pos = gridToWorld(gx, gz);
-      dinoMesh.position.copy(pos);
-      dinoMesh.rotation.y = (Math.random() - 0.5) * Math.PI * 2;
-      this.scene.add(dinoMesh);
+      const entity = this.createDinoEntity(cfg, gx, gz, 80);
+      const pos = entity.mesh.position;
+      this.soundEffects.playDinoCall(cfg.id, 'spawn', pos, entity.mesh, {
+        distanceToCamera: this.camera.position.distanceTo(pos),
+        moveSpeed: 0,
+        maxSpeed: entity.speed,
+      });
+
+      this.addDiary('arrive', `🦖 ${cfg.name}搬進恐龍區`, gx, gz);
+      this.callbacks.onToast(`成功安置 ${cfg.name}！點擊可開啟 3D 展示台`, 'success');
+      this.recalcMetrics();
+      this.emitSnapshot();
+    }
+  },
+  /** 建立一隻恐龍（培育、孵蛋都用這個） */
+  createDinoEntity(this: ParkEngine, cfg: DinoSpeciesConfig, gx: number, gz: number, growth: number): DinoEntity {
+    const { rootGroup: dinoMesh, bodyRig, animParts } = createDinosaurShell(cfg.id);
+    const pos = gridToWorld(gx, gz);
+    dinoMesh.position.copy(pos);
+    dinoMesh.rotation.y = (Math.random() - 0.5) * Math.PI * 2;
+    this.scene.add(dinoMesh);
 
       const entity: DinoEntity = {
         id: this.nextId++,
@@ -427,25 +456,17 @@ export const gridInputMethods = {
         performanceStatus: '活力十足·精彩展示',
         totalViews: 0,
         totalRevenue: 0,
-        growth: 80,
+        growth,
         arenaWins: 0,
         activeAction: null,
         stepPhase: 0,
         vocalCooldown: 2.5 + Math.random() * 5,
       };
-      this.updateDinoPerformance(entity);
-      this.dinosaurs.push(entity);
-      this.loadDinosaurModel(entity, bodyRig, animParts);
-      this.soundEffects.playDinoCall(cfg.id, 'spawn', pos, dinoMesh, {
-        distanceToCamera: this.camera.position.distanceTo(pos),
-        moveSpeed: 0,
-        maxSpeed: entity.speed,
-      });
-
-      this.callbacks.onToast(`成功安置 ${cfg.name}！點擊可開啟 3D 展示台`, 'success');
-      this.recalcMetrics();
-      this.emitSnapshot();
-    }
+    this.applyDinoGrowthScale(entity);
+    this.updateDinoPerformance(entity);
+    this.dinosaurs.push(entity);
+    this.loadDinosaurModel(entity, bodyRig, animParts);
+    return entity;
   },
 };
 

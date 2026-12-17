@@ -169,7 +169,9 @@ export class Visitor implements VisitorEntity {
     const satFactor = 0.72 + (parkSatisfaction / 100) * 0.52;
     const moodFactor = 0.55 + (animal.happiness / 100) * 0.65;
     const showBonus = animal.showTimer > 0 ? 1.6 : 1;
-    const earned = Math.max(1, Math.round(animal.config.income * 0.55 * satFactor * moodFactor * showBonus));
+    // 動物寶寶特別可愛，遊客看了更願意掏錢
+    const babyBonus = animal.growth < 100 ? 1.3 : 1;
+    const earned = Math.max(1, Math.round(animal.config.income * 0.55 * satFactor * moodFactor * showBonus * babyBonus));
 
     animal.totalViews += 1;
     animal.totalRevenue += earned;

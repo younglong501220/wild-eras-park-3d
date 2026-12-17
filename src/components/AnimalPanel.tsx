@@ -45,7 +45,8 @@ export const AnimalPanel: React.FC<AnimalPanelProps> = ({
   const cfg = ANIMAL_SPECIES[animal.kind];
   const biomeText = cfg.favoriteBiomes.map((b) => `${BIOME_CONFIGS[b].icon}${BIOME_CONFIGS[b].name}`).join('、');
   const crowded = animal.penTiles < animal.penNeed;
-  const canShow = animal.showCooldown <= 0 && animal.hunger >= 30;
+  const isBaby = animal.growth < 100;
+  const canShow = !isBaby && animal.showCooldown <= 0 && animal.hunger >= 30;
 
   return (
     <div className="fixed top-32 left-3 z-30 w-[min(330px,92vw)] rounded-2xl bg-slate-950/92 border border-white/15 shadow-2xl p-3 text-slate-100">
@@ -56,6 +57,11 @@ export const AnimalPanel: React.FC<AnimalPanelProps> = ({
         <div className="min-w-0 flex-1">
           <div className="font-extrabold text-sm truncate">
             {animal.name} <span className="text-slate-400 font-bold">{animal.gender}</span>
+            {isBaby && (
+              <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-pink-500/25 border border-pink-400/50 text-[10px] text-pink-100 align-middle">
+                寶寶
+              </span>
+            )}
           </div>
           <div className="text-[11px] text-slate-400 truncate">
             {cfg.name} · {cfg.en}
@@ -75,7 +81,36 @@ export const AnimalPanel: React.FC<AnimalPanelProps> = ({
         <StatBar label="飽足" value={animal.hunger} />
         <StatBar label="快樂" value={animal.happiness} />
         <StatBar label="棲地合適度" value={animal.habitatScore} />
+        {isBaby && (
+          <div>
+            <div className="flex justify-between text-[11px] text-pink-200 mb-0.5">
+              <span>長大進度（餵牠長得更快）</span>
+              <span className="font-mono-num">{Math.round(animal.growth)}%</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div className="h-full bg-pink-400" style={{ width: `${animal.growth}%` }} />
+            </div>
+          </div>
+        )}
       </div>
+
+      {!isBaby && (animal.breedProgress > 0 || animal.breedHint) && (
+        <div className="mt-2 rounded-xl bg-pink-500/10 border border-pink-400/25 px-2.5 py-1.5">
+          {animal.breedProgress > 0 ? (
+            <>
+              <div className="flex justify-between text-[11px] text-pink-100 mb-0.5">
+                <span>💕 快要有寶寶了</span>
+                <span className="font-mono-num">{Math.round(animal.breedProgress)}%</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-full bg-pink-400" style={{ width: `${animal.breedProgress}%` }} />
+              </div>
+            </>
+          ) : (
+            <div className="text-[11px] text-pink-100">💕 {animal.breedHint}</div>
+          )}
+        </div>
+      )}
 
       <div className="mt-2.5 text-[11px] text-slate-300 leading-relaxed space-y-1">
         <div>
@@ -131,7 +166,9 @@ export const AnimalPanel: React.FC<AnimalPanelProps> = ({
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span className="truncate">
-            {animal.showCooldown > 0
+            {isBaby
+              ? '寶寶還不會演'
+              : animal.showCooldown > 0
               ? `休息 ${animal.showCooldown} 秒`
               : animal.hunger < 30
                 ? '太餓不想演'

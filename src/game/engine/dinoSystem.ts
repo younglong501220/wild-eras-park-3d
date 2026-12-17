@@ -314,9 +314,7 @@ export const dinoSystemMethods = {
     for (const dino of this.dinosaurs) {
       dino.animPhase += dt * (dino.isMoving ? 8.5 : dino.animState === 'eating' ? 5.2 : 3.0);
       dino.satiety = Math.max(5, dino.satiety - dt * hungerRate);
-      if (dino.growth < 100) {
-        dino.growth = Math.min(100, dino.growth + dt * 3.5);
-      }
+      this.growDino(dino, dt);
       this.updateDinoPerformance(dino);
 
       const camDist = this.camera.position.distanceTo(dino.mesh.position);

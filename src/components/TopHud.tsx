@@ -9,6 +9,7 @@ import {
   Eye,
   Moon,
   RotateCcw,
+  Snowflake,
   Sun,
   Sunrise,
   Sunset,
@@ -24,10 +25,12 @@ import {
 } from '../game/config';
 import { DayPhase, GameSnapshot, TimeMode, WeatherMode, WeatherType } from '../game/types';
 import { MusicControl } from './MusicControl';
+import { PARK_LEVELS, SEASONS } from '../game/progression';
 
 interface TopHudProps {
   snapshot: GameSnapshot;
   onOpenManagement: () => void;
+  onOpenJournal: () => void;
   onOpenShowcase: () => void;
   onOpenGateSettings: () => void;
   onResetCamera: () => void;
@@ -70,6 +73,7 @@ const WEATHER_MODES: { mode: WeatherMode; label: string }[] = [
 export const TopHud: React.FC<TopHudProps> = ({
   snapshot,
   onOpenManagement,
+  onOpenJournal,
   onOpenShowcase,
   onOpenGateSettings,
   onResetCamera,
@@ -116,13 +120,20 @@ export const TopHud: React.FC<TopHudProps> = ({
           ? Sunset
           : Moon;
 
-  const weatherInfo = WEATHER_META[snapshot.currentWeather];
-  const WeatherIcon =
-    snapshot.currentWeather === 'sunny'
+  // 冬天下雨會變成下雪
+  const snowing = snapshot.progress.season === 'winter' && snapshot.currentWeather === 'rainy';
+  const weatherInfo = snowing
+    ? { label: '下雪', colorClass: 'text-cyan-100', effectHint: '冬天下雪 · 遊客變少，怕冷的動物不開心，企鵝和北極熊很開心' }
+    : WEATHER_META[snapshot.currentWeather];
+  const WeatherIcon = snowing
+    ? Snowflake
+    : snapshot.currentWeather === 'sunny'
       ? Sun
       : snapshot.currentWeather === 'rainy'
         ? CloudRain
         : CloudFog;
+  const levelInfo = PARK_LEVELS[snapshot.progress.level - 1] ?? PARK_LEVELS[0];
+  const seasonInfo = SEASONS[snapshot.progress.season] ?? SEASONS.spring;
 
   const VolumeIcon =
     snapshot.soundMuted || snapshot.soundVolume === 0
@@ -153,6 +164,15 @@ export const TopHud: React.FC<TopHudProps> = ({
         >
           <Ticket className="w-3.5 h-3.5 text-yellow-300" />
           <span>門票 ${snapshot.ticketPrice}</span>
+        </button>
+
+        {/* 手機上：園長手冊的小按鈕（大螢幕在右邊） */}
+        <button
+          onClick={onOpenJournal}
+          title="園長手冊：園區等級、成就、動物日記"
+          className="sm:hidden flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-400/45 text-rose-100 text-xs font-bold whitespace-nowrap cursor-pointer"
+        >
+          {levelInfo.icon}Lv{snapshot.progress.level} {seasonInfo.icon}
         </button>
       </div>
 
@@ -211,6 +231,25 @@ export const TopHud: React.FC<TopHudProps> = ({
 
       {/* Actions */}
       <div className="flex items-center gap-2 pl-3 border-l border-white/15 shrink-0">
+        {/* 園長手冊：等級、季節、成就 */}
+        <button
+          onClick={onOpenJournal}
+          title="園長手冊：園區等級、成就、動物日記"
+          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/45 text-rose-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <span>
+            {levelInfo.icon} Lv{snapshot.progress.level}
+          </span>
+          <span className="text-white/40">·</span>
+          <span>
+            {seasonInfo.icon} {seasonInfo.name}
+          </span>
+          <span className="text-white/40">·</span>
+          <span>
+            🏆 {snapshot.progress.achievementsDone}
+          </span>
+        </button>
+
         {/* Day-Night Cycle Control */}
         <div className="relative" ref={menuRef}>
           <button

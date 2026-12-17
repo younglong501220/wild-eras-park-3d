@@ -138,6 +138,7 @@ export const visitorSystemMethods = {
     mesh.position.set(entryWorld.x + (Math.random() - 0.5) * 0.6, 0, HALF_WORLD + 1.4);
     this.scene.add(mesh);
 
+    this.noteServedVisitor();
     this.visitors.push(
       new Visitor({
         id: this.nextId++,
@@ -275,6 +276,9 @@ export const visitorSystemMethods = {
       targetCap = Math.max(1, Math.round(targetCap * 0.82));
       spawnInterval *= 1.25;
     }
+
+    // 季節和園區等級會讓遊客來得快一點或慢一點
+    spawnInterval /= this.getSeasonVisitorMult();
 
     this.visitorSpawnTimer -= dt;
     if (this.visitorSpawnTimer <= 0) {

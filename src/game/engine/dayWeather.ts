@@ -210,7 +210,10 @@ export const dayWeatherMethods = {
       }
     }
 
-    const mods = this.weatherSystem.update(dt, this.currentWeather, this.scene, this.skyScratch);
+    // 冬天的雨改成下雪：雨滴換成雪花（雪花由季節粒子負責），畫面用霧茫茫的效果
+    const visualWeather =
+      this.season === 'winter' && this.currentWeather === 'rainy' ? 'foggy' : this.currentWeather;
+    const mods = this.weatherSystem.update(dt, visualWeather, this.scene, this.skyScratch);
     this.sunLight.intensity *= mods.sunMultiplier;
     this.ambientLight.intensity *= mods.ambientMultiplier;
     this.hemiLight.intensity *= mods.hemiMultiplier;

@@ -52,6 +52,7 @@ export const persistenceMethods = {
     }
     this.dinosaurs = [];
     this.clearAnimals();
+    this.resetProgress();
 
     // Clear visitors, staff, litter
     for (const v of this.visitors) this.scene.remove(v.mesh);
@@ -312,6 +313,7 @@ export const persistenceMethods = {
           stepPhase: 0,
           vocalCooldown: 2.5 + Math.random() * 5,
         };
+        this.applyDinoGrowthScale(entity);
         this.updateDinoPerformance(entity);
         this.dinosaurs.push(entity);
         this.loadDinosaurModel(entity, bodyRig, animParts);
@@ -321,6 +323,8 @@ export const persistenceMethods = {
     // 還原動物區的地形和動物（要在柵欄、設施放回去之後）
     if (saved) {
       this.restoreAnimals(saved.animals, saved.biomes);
+      // 第三階段：等級、成就、季節、日記、恐龍蛋（要在柵欄和恐龍放回去之後）
+      if (saved.progress) this.restoreProgress(saved.progress);
     }
 
     // Restore hired staff counts

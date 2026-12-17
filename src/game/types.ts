@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import type { AnimalKind, BiomeKey, AnimalSpeciesConfig } from './animals/animalSpecies';
 import type { AnimalModel } from './animals/animalModels';
+import type { DiaryTag, SeasonKey } from './progression';
 
 export type DietType = '肉食' | '草食' | '飛行';
 
@@ -63,7 +64,7 @@ export interface StaffRoleConfig {
   desc: string;
 }
 
-export type ToolMode = 'inspect' | 'fence' | 'demolish' | 'dino' | 'facility' | 'land' | 'animal' | 'biome';
+export type ToolMode = 'inspect' | 'fence' | 'demolish' | 'dino' | 'egg' | 'facility' | 'land' | 'animal' | 'biome';
 
 export interface GridCellObject {
   type: 'fence' | 'facility';
@@ -148,6 +149,8 @@ export interface AnimalEntity {
   name: string;
   gender: '♂' | '♀';
   prop?: THREE.Object3D | null;
+  /** 0-100：寶寶長大的進度，100 是成年 */
+  growth: number;
 }
 
 export interface AnimalSnapshot {
@@ -170,6 +173,12 @@ export interface AnimalSnapshot {
   totalRevenue: number;
   gx: number;
   gz: number;
+  /** 0-100：100 是成年 */
+  growth: number;
+  /** 0-100：這一對的繁殖進度（沒有在繁殖就是 0） */
+  breedProgress: number;
+  /** 為什麼還不能生寶寶（空字串代表條件都符合） */
+  breedHint: string;
 }
 
 export interface VisitorEntity {
@@ -340,4 +349,78 @@ export interface GameSnapshot {
   selectedBiome: BiomeKey;
   /** 每個格子的地形（只記不是草地的），key 是 "gx,gz" */
   biomes: Record<string, BiomeKey>;
+  /** 第三階段：等級、成就、四季、日記、恐龍蛋（也會一起存檔） */
+  progress: ProgressSnapshot;
+}
+
+export interface DiaryEntry {
+  id: number;
+  day: number;
+  clock: string;
+  tag: DiaryTag;
+  text: string;
+  gx?: number;
+  gz?: number;
+}
+
+export interface EggEntity {
+  id: number;
+  type: number;
+  gx: number;
+  gz: number;
+  mesh: THREE.Group;
+  egg: THREE.Object3D;
+  elapsed: number;
+  total: number;
+  /** 是恐龍自己生的（不是買的） */
+  laid: boolean;
+}
+
+export interface EggSnapshot {
+  id: number;
+  type: number;
+  name: string;
+  hex: string;
+  gx: number;
+  gz: number;
+  elapsed: number;
+  total: number;
+  laid: boolean;
+}
+
+export interface AchievementSnapshot {
+  id: string;
+  name: string;
+  icon: string;
+  desc: string;
+  reward: number;
+  done: boolean;
+  cur: number;
+  need: number;
+}
+
+export interface ProgressSnapshot {
+  level: number;
+  /** 升下一級的條件；已經最高級時是空陣列 */
+  levelReqs: { label: string; cur: number; need: number }[];
+  served: number;
+  babiesBorn: number;
+  eggsHatched: number;
+  showsPerformed: number;
+  achievements: AchievementSnapshot[];
+  achievementsDone: number;
+  season: SeasonKey;
+  seasonElapsed: number;
+  seasonsSeen: SeasonKey[];
+  parkDay: number;
+  diary: DiaryEntry[];
+  eggs: EggSnapshot[];
+  paintedBiomes: string[];
+}
+
+export interface Celebration {
+  icon: string;
+  title: string;
+  subtitle: string;
+  tone: 'level' | 'achievement' | 'birth';
 }

@@ -8,6 +8,8 @@ import { AnalyticsDashboardModal } from './components/AnalyticsDashboardModal';
 import { ArenaModal } from './components/ArenaModal';
 import { AnimalPanel } from './components/AnimalPanel';
 import { BottomDock, ToolOptions } from './components/BottomDock';
+import { CelebrationOverlay } from './components/CelebrationOverlay';
+import { JournalModal } from './components/JournalModal';
 import { CapturedPhoto, FirstPersonOverlay } from './components/FirstPersonOverlay';
 import { GateSettingsModal } from './components/GateSettingsModal';
 import { ManagementModal } from './components/ManagementModal';
@@ -27,7 +29,7 @@ import {
 } from './game/config';
 import { ParkEngine } from './game/ParkEngine';
 import { STARTING_PLOTS } from './game/land';
-import { GameSnapshot, GridCellSave, StaffRole, ToolMode } from './game/types';
+import { Celebration, GameSnapshot, GridCellSave, ProgressSnapshot, StaffRole, ToolMode } from './game/types';
 
 // 萬獸紀元樂園自己的存檔，和原本的恐龍大亨、動物王國分開
 const SNAPSHOT_STORAGE_KEY = 'wild_eras_park_3d_snapshot_v1';
@@ -46,6 +48,24 @@ interface ToastState {
   msg: string;
   tone: 'info' | 'success' | 'warn' | 'error';
 }
+
+const INITIAL_PROGRESS: ProgressSnapshot = {
+  level: 1,
+  levelReqs: [],
+  served: 0,
+  babiesBorn: 0,
+  eggsHatched: 0,
+  showsPerformed: 0,
+  achievements: [],
+  achievementsDone: 0,
+  season: 'spring',
+  seasonElapsed: 0,
+  seasonsSeen: ['spring'],
+  parkDay: 1,
+  diary: [],
+  eggs: [],
+  paintedBiomes: [],
+};
 
 const INITIAL_SNAPSHOT: GameSnapshot = {
   money: START_MONEY,
@@ -127,6 +147,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
   selectedAnimalKind: 'penguin',
   selectedBiome: 'savanna',
   biomes: {},
+  progress: INITIAL_PROGRESS,
 };
 
 function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } {
@@ -162,6 +183,10 @@ function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } 
       dinosaurs: Array.isArray(parsed.dinosaurs) ? parsed.dinosaurs : [],
       animals: Array.isArray(parsed.animals) ? parsed.animals : [],
       biomes: parsed.biomes && typeof parsed.biomes === 'object' ? parsed.biomes : {},
+      progress: {
+        ...INITIAL_PROGRESS,
+        ...(parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {}),
+      },
       analyticsHistory: Array.isArray(parsed.analyticsHistory) ? parsed.analyticsHistory : [],
       unlockedTechs: Array.isArray(parsed.unlockedTechs) ? parsed.unlockedTechs : [],
       unlockedSpeciesIds:
@@ -223,6 +248,24 @@ export default function App() {
   const [selectedAnimalId, setSelectedAnimalId] = useState<number | null>(null);
   const [capturedPhotos, setCapturedPhotos] = useState<CapturedPhoto[]>([]);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [journalOpen, setJournalOpen] = useState(false);
+  const [celebration, setCelebration] = useState<(Celebration & { id: number }) | null>(null);
+  const celebQueueRef = useRef<(Celebration & { id: number })[]>([]);
+  const celebIdRef = useRef(1);
+
+  const showNextCelebration = () => {
+    setCelebration(celebQueueRef.current.shift() ?? null);
+  };
+
+  // 慶祝畫面過幾秒自己關掉（寶寶出生比較短）
+  useEffect(() => {
+    if (!celebration) return;
+    // 後面還有排隊的就關快一點，避免一次跳很多個時要等很久
+    const waiting = celebQueueRef.current.length > 0;
+    const ms = waiting ? 1800 : celebration.tone === 'birth' ? 2800 : 4500;
+    const t = window.setTimeout(showNextCelebration, ms);
+    return () => window.clearTimeout(t);
+  }, [celebration]);
   const snapshotRef = useRef<GameSnapshot>(snapshot);
   snapshotRef.current = snapshot;
 
@@ -265,6 +308,14 @@ export default function App() {
           },
           onOpenArena: () => {
             setArenaOpen(true);
+          },
+          onCelebrate: (c) => {
+            const item = { ...c, id: celebIdRef.current++ };
+            setCelebration((cur) => {
+              if (!cur) return item;
+              if (celebQueueRef.current.length < 4) celebQueueRef.current.push(item);
+              return cur;
+            });
           },
           onFloatingText: (x, y, text, variant) => {
             const id = popupIdRef.current++;
@@ -378,6 +429,7 @@ export default function App() {
         <TopHud
           snapshot={snapshot}
           onOpenManagement={() => setMgmtOpen(true)}
+          onOpenJournal={() => setJournalOpen(true)}
           onOpenShowcase={() => {
             setInspectedDinoId(null);
             setShowcaseOpen(true);
@@ -454,6 +506,17 @@ export default function App() {
           onSell={(id) => engineRef.current?.sellAnimal(id)}
         />
       )}
+
+      {/* 園長手冊：等級、成就、日記 */}
+      <JournalModal
+        open={journalOpen}
+        snapshot={snapshot}
+        onClose={() => setJournalOpen(false)}
+        onFocus={(gx, gz) => engineRef.current?.focusCameraOn(gx, gz)}
+      />
+
+      {/* 升級、成就、寶寶出生的慶祝畫面 */}
+      <CelebrationOverlay celebration={celebration} onDone={showNextCelebration} />
 
       {/* Gate Name & Ticket Price Settings Modal */}
       <GateSettingsModal

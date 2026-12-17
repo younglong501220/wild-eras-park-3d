@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { STARTING_PLOTS } from './land';
 import { BASE_UNLOCKED_SPECIES_IDS, CELL_SIZE, CYCLE_DURATION, DEFAULT_DAY_CYCLE_SECONDS, DEFAULT_PARK_NAME, DEFAULT_SOUND_VOLUME, DEFAULT_TICKET_PRICE, DEFAULT_WEATHER_STAGE_SECONDS, GRID_SIZE, START_FEED, START_MONEY } from './config';
 import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { AnimalEntity, AnalyticsPoint, CameraMode, DinoEntity, FacilityKey, FinancialSummary, GameSnapshot, GridCellObject, GridCellSave, LitterEntity, StaffEntity, TechId, TimeMode, ToolMode, WeatherMode, WeatherType } from './types';
+import { AnimalEntity, AnalyticsPoint, DiaryEntry, EggEntity, CameraMode, DinoEntity, FacilityKey, FinancialSummary, GameSnapshot, GridCellObject, GridCellSave, LitterEntity, StaffEntity, TechId, TimeMode, ToolMode, WeatherMode, WeatherType } from './types';
 import { GateSignageHandle } from './worldBuilder';
 import { ParkSoundEffects } from './soundEffects';
 import { Visitor } from './Visitor';
@@ -24,7 +24,9 @@ import { gridInputMethods, type GridInputMethods } from './engine/gridInput';
 import { economyMethods, type EconomyMethods } from './engine/economy';
 import { landSystemMethods, type LandSystemMethods } from './engine/landSystem';
 import { animalSystemMethods, type AnimalSystemMethods } from './engine/animalSystem';
+import { progressionSystemMethods, type ProgressionSystemMethods } from './engine/progressionSystem';
 import type { AnimalKind, BiomeKey } from './animals/animalSpecies';
+import type { SeasonKey } from './progression';
 
 export class ParkEngine {
   container: HTMLElement;
@@ -122,6 +124,29 @@ export class ParkEngine {
   selectedAnimalKind: AnimalKind = 'penguin';
   selectedBiome: BiomeKey = 'savanna';
   habitatTimer = 0;
+
+  // 第三階段：等級、成就、四季、日記、恐龍蛋
+  parkLevel = 1;
+  servedVisitors = 0;
+  babiesBorn = 0;
+  eggsHatched = 0;
+  showsPerformed = 0;
+  achievementsDone = new Set<string>();
+  season: SeasonKey = 'spring';
+  seasonElapsed = 0;
+  seasonsSeen = new Set<SeasonKey>(['spring']);
+  parkDay = 1;
+  prevDayProgress = 0.34;
+  diary: DiaryEntry[] = [];
+  nextDiaryId = 1;
+  eggs: EggEntity[] = [];
+  paintedBiomes = new Set<BiomeKey>();
+  breedTimers = new Map<string, number>();
+  layTimers = new Map<number, number>();
+  progressTimer = 0;
+  seasonParticles: THREE.Points | null = null;
+  seasonDotTexture: THREE.CanvasTexture | null = null;
+  seasonParticleTime = 0;
 
   // First-Person Visitor Mode Camera state
   cameraMode: CameraMode = 'overview';
@@ -249,6 +274,10 @@ export class ParkEngine {
     if (initialSave?.snapshot || initialSave?.gridLayout) {
       this.applySavedState(initialSave.snapshot, initialSave.gridLayout);
     }
+    if (!initialSave?.snapshot?.progress) {
+      this.applySeasonVisuals();
+    }
+    this.prevDayProgress = this.dayProgress;
 
     // Hover indicator
     this.hoverIndicator = new THREE.Mesh(
@@ -287,6 +316,7 @@ export class ParkEngine {
     this.visitorListeners.clear();
     this.soundEffects.dispose();
     this.weatherSystem?.dispose();
+    this.seasonDotTexture?.dispose();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
@@ -406,6 +436,22 @@ export class ParkEngine {
         }
       }
 
+      if (this.eggs.length > 0) {
+        const eggHits = this.raycaster.intersectObjects(
+          this.eggs.map((e) => e.mesh),
+          true
+        );
+        if (eggHits.length > 0) {
+          let obj: THREE.Object3D | null = eggHits[0].object;
+          while (obj && obj.parent && obj.parent !== this.scene) obj = obj.parent;
+          const egg = this.eggs.find((e) => e.mesh === obj);
+          if (egg) {
+            this.describeEgg(egg);
+            return;
+          }
+        }
+      }
+
       if (this.gateSignage) {
         const gateHits = this.raycaster.intersectObject(this.gateSignage.gateGroup, true);
         if (gateHits.length > 0) {
@@ -499,6 +545,7 @@ export class ParkEngine {
       this.updateWaterWaves(dt);
       this.updateDinosaurs(dt);
       this.updateAnimals(dt);
+      this.updateProgression(dt);
       this.updateVisitors(dt);
       this.updateStaff(dt);
       this.updatePopups(dt);
@@ -552,6 +599,6 @@ export class ParkEngine {
 }
 
 // 方法依功能分在 src/game/engine/ 各檔，這裡併回同一個類別。
-export interface ParkEngine extends PersistenceMethods, VisitorSystemMethods, SceneSetupMethods, CameraControlMethods, ResearchArenaMethods, SettingsMethods, StaffSystemMethods, DinoSystemMethods, DayWeatherMethods, GridInputMethods, EconomyMethods, LandSystemMethods, AnimalSystemMethods {}
+export interface ParkEngine extends PersistenceMethods, VisitorSystemMethods, SceneSetupMethods, CameraControlMethods, ResearchArenaMethods, SettingsMethods, StaffSystemMethods, DinoSystemMethods, DayWeatherMethods, GridInputMethods, EconomyMethods, LandSystemMethods, AnimalSystemMethods, ProgressionSystemMethods {}
 
-Object.assign(ParkEngine.prototype, persistenceMethods, visitorSystemMethods, sceneSetupMethods, cameraControlMethods, researchArenaMethods, settingsMethods, staffSystemMethods, dinoSystemMethods, dayWeatherMethods, gridInputMethods, economyMethods, landSystemMethods, animalSystemMethods);
+Object.assign(ParkEngine.prototype, persistenceMethods, visitorSystemMethods, sceneSetupMethods, cameraControlMethods, researchArenaMethods, settingsMethods, staffSystemMethods, dinoSystemMethods, dayWeatherMethods, gridInputMethods, economyMethods, landSystemMethods, animalSystemMethods, progressionSystemMethods);

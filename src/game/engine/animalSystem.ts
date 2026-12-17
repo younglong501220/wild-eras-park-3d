@@ -34,6 +34,8 @@ export interface SavedAnimal {
   totalRevenue?: number;
   name?: string;
   gender?: '♂' | '♀';
+  /** 0-100，沒有就當成年 */
+  growth?: number;
 }
 
 const cellKey = (gx: number, gz: number) => `${gx},${gz}`;
@@ -226,6 +228,7 @@ export const animalSystemMethods = {
     const key = cellKey(gx, gz);
     if (biome === 'grass') this.biomeMap.delete(key);
     else this.biomeMap.set(key, biome);
+    this.notePaintedBiome(biome);
     this.refreshLandVisuals();
     this.refreshBiomeDecor(gx, gz);
     this.refreshAnimalHabitats();
@@ -280,6 +283,16 @@ export const animalSystemMethods = {
     }
     for (const pen of pens) {
       const members = this.animals.filter((a) => penOf.get(a) === pen);
+      // 用欄裡最小的格子當這個欄的代號（繁殖時用來分組）
+      let penKey = '';
+      let best = Infinity;
+      for (const key of pen) {
+        const [x, z] = key.split(',').map(Number);
+        if (x * 100 + z < best) {
+          best = x * 100 + z;
+          penKey = key;
+        }
+      }
       const neededTiles = members.reduce((acc, a) => acc + a.config.minPenTiles, 0);
       for (const a of members) {
         let liked = 0;
@@ -293,6 +306,7 @@ export const animalSystemMethods = {
         a.mesh.userData.penNeed = neededTiles;
         a.mesh.userData.penMates = members.length;
         a.mesh.userData.fenced = pen.size < 60;
+        a.mesh.userData.penKey = penKey;
       }
     }
   },
@@ -307,12 +321,18 @@ export const animalSystemMethods = {
       this.callbacks.onToast('這格不能放動物，請選動物區裡的空地', 'warn');
       return;
     }
+    const needLevel = this.getAnimalLevelReq(kind);
+    if (this.parkLevel < needLevel) {
+      this.callbacks.onToast(`${cfg.name}要等園區升到第 ${needLevel} 級才能引進`, 'warn');
+      return;
+    }
     if (this.money < cfg.cost) {
       this.callbacks.onToast(`資金不足！引進${cfg.name}需要 $${cfg.cost}`, 'error');
       return;
     }
     this.money -= cfg.cost;
     const entity = this.spawnAnimal({ kind, gx, gz });
+    this.addDiary('arrive', `${cfg.icon} ${cfg.name}「${entity.name}」搬進動物區`, gx, gz);
     this.refreshAnimalHabitats();
     this.soundEffects.playAnimalCall(cfg.sound, entity.mesh.position, entity.mesh, true);
     const tip =
@@ -358,7 +378,9 @@ export const animalSystemMethods = {
       name: saved.name || PET_NAMES[Math.floor(Math.random() * PET_NAMES.length)],
       gender: saved.gender ?? (Math.random() < 0.5 ? '♂' : '♀'),
       prop: null,
+      growth: typeof saved.growth === 'number' ? Math.max(0, Math.min(100, saved.growth)) : 100,
     };
+    this.applyAnimalGrowthScale(entity);
     this.animals.push(entity);
     return entity;
   },
@@ -392,6 +414,7 @@ export const animalSystemMethods = {
     this.currentFinance.feedCost += cost;
     animal.hunger = 100;
     animal.happiness = Math.min(100, animal.happiness + 8);
+    if (animal.growth < 100) animal.growth = Math.min(99, animal.growth + 8);
     animal.eatTimer = 2.6;
     animal.isMoving = false;
     this.spawnPopup(animal.mesh.position, `${animal.config.diet.icon} ${animal.config.diet.name}`, 'shop');
@@ -409,10 +432,15 @@ export const animalSystemMethods = {
       this.callbacks.onToast(`${animal.name}還在休息，${Math.ceil(animal.showCooldown)} 秒後才能再表演`, 'warn');
       return;
     }
+    if (animal.growth < 100) {
+      this.callbacks.onToast(`${animal.name}還是寶寶，長大後才會表演`, 'warn');
+      return;
+    }
     if (animal.hunger < 30) {
       this.callbacks.onToast(`${animal.name}肚子太餓了，先餵牠再表演吧`, 'warn');
       return;
     }
+    this.showsPerformed++;
     animal.showTimer = 4;
     animal.showCooldown = ANIMAL_SHOW_COOLDOWN;
     animal.isMoving = false;
@@ -433,7 +461,7 @@ export const animalSystemMethods = {
       }
     }
     const base = Math.round(animal.config.income * 0.6 * moodFactor);
-    const total = base + tips;
+    const total = Math.round((base + tips) * (this.parkLevel >= 4 ? 1.2 : 1));
     this.money += total;
     this.currentFinance.ticketRevenue += total;
     this.recordRevenue(total);
@@ -469,11 +497,13 @@ export const animalSystemMethods = {
       a.animPhase += dt * (a.isMoving ? a.config.speed * 6 : 2.4);
       a.hunger = Math.max(0, a.hunger - dt * hungerRate);
       if (a.showCooldown > 0) a.showCooldown = Math.max(0, a.showCooldown - dt);
+      this.growAnimal(a, dt);
 
       // 開心度慢慢靠近目標值
       let target = 30 + a.habitatScore * 0.45;
       target += a.mesh.userData.crowded ? -15 : 10;
       if (a.mesh.userData.fenced) target += 5;
+      target += this.getSeasonAnimalMood(a.kind);
       if (a.hunger > 60) target += 10;
       else if (a.hunger < 25) target -= 25;
       target = THREE.MathUtils.clamp(target, 5, 100);
@@ -715,6 +745,7 @@ export const animalSystemMethods = {
       totalRevenue: a.totalRevenue,
       name: a.name,
       gender: a.gender,
+      growth: Math.round(a.growth),
     }));
   },
   restoreAnimals(this: ParkEngine, list: unknown, biomes: unknown): void {
@@ -739,6 +770,7 @@ export const animalSystemMethods = {
           happiness: typeof s.happiness === 'number' ? s.happiness : undefined,
           name: typeof s.name === 'string' ? s.name.slice(0, 12) : undefined,
           gender: s.gender === '♂' || s.gender === '♀' ? s.gender : undefined,
+          growth: typeof s.growth === 'number' ? s.growth : undefined,
         });
       }
     }
@@ -778,6 +810,9 @@ export const animalSystemMethods = {
       totalRevenue: a.totalRevenue,
       gx: a.gx,
       gz: a.gz,
+      growth: Math.round(a.growth),
+      breedProgress: (a.mesh.userData.breedProgress as number | undefined) ?? 0,
+      breedHint: (a.mesh.userData.breedHint as string | undefined) ?? '',
     }));
   },
   getBiomeRecord(this: ParkEngine): Record<string, BiomeKey> {

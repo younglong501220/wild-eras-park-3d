@@ -10,6 +10,12 @@ import {
   BIOME_ORDER,
   BiomeKey,
 } from '../game/animals/animalSpecies';
+import { ANIMAL_LEVEL_REQ, EGG_PRICE_RATIO, MAX_EGGS, PARK_LEVELS } from '../game/progression';
+
+/** 恐龍蛋價格：成年恐龍的 45%，取到十位 */
+function eggPrice(cost: number): number {
+  return Math.max(10, Math.round((cost * EGG_PRICE_RATIO) / 10) * 10);
+}
 
 export type ToolOptions = {
   dinoType?: number;
@@ -37,6 +43,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<CatalogTab>('animals');
+  // 恐龍分頁：買成年恐龍還是買恐龍蛋
+  const [dinoBuyMode, setDinoBuyMode] = useState<'adult' | 'egg'>('adult');
 
   const dinos = Object.values(DINO_SPECIES);
   const shops = Object.values(FACILITY_CONFIGS).filter((f) => f.category === 'shop');
@@ -70,6 +78,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       case 'facility': {
         const fCfg = FACILITY_CONFIGS[snapshot.selectedFacilityKey];
         return `建造【${fCfg.name}】($${fCfg.cost})：點擊空草地放置`;
+      }
+      case 'egg': {
+        const cfg = DINO_SPECIES[snapshot.selectedDinoType];
+        return `放【${cfg.name}蛋】($${eggPrice(cfg.cost)})：點右邊恐龍區的空地，大約 75 秒孵化（最多同時 ${MAX_EGGS} 顆）`;
       }
       case 'land':
         return `購買土地（下一塊 $${snapshot.nextLandPrice.toLocaleString()}）：點綠色告示牌那塊地，要緊鄰主街或你的地`;
@@ -237,18 +249,32 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     const a = ANIMAL_SPECIES[kind];
                     const isSelected =
                       snapshot.activeTool === 'animal' && snapshot.selectedAnimalKind === kind;
+                    const needLevel = ANIMAL_LEVEL_REQ[kind] ?? 1;
+                    const locked = snapshot.progress.level < needLevel;
                     return (
                       <button
                         key={kind}
                         type="button"
                         onClick={() => onSelectTool('animal', { animalKind: kind })}
-                        title={`${a.name}：${a.habit}`}
-                        className={`flex items-center gap-2 px-2 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-orange-500/25 border-orange-400 shadow-sm'
-                            : 'bg-white/5 border-white/10 hover:bg-white/15'
+                        title={
+                          locked
+                            ? `園區升到第 ${needLevel} 級「${PARK_LEVELS[needLevel - 1].name}」才能引進${a.name}`
+                            : `${a.name}：${a.habit}`
+                        }
+                        className={`relative flex items-center gap-2 px-2 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          locked
+                            ? 'bg-slate-900/70 border-white/10 opacity-60'
+                            : isSelected
+                              ? 'bg-orange-500/25 border-orange-400 shadow-sm'
+                              : 'bg-white/5 border-white/10 hover:bg-white/15'
                         }`}
                       >
+                        {locked && (
+                          <span className="absolute -top-1.5 left-1 flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-950 border border-amber-400/60 text-[9px] font-bold text-amber-200">
+                            <Lock className="w-2.5 h-2.5" />
+                            Lv{needLevel}
+                          </span>
+                        )}
                         <span className="text-lg leading-none shrink-0" aria-hidden>
                           {a.icon}
                         </span>
@@ -303,12 +329,41 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               )}
 
               {activeTab === 'dinos' && (
+                <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  {(['adult', 'egg'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setDinoBuyMode(m);
+                        if (snapshot.activeTool === 'dino' || snapshot.activeTool === 'egg') {
+                          onSelectTool(m === 'egg' ? 'egg' : 'dino', { dinoType: snapshot.selectedDinoType });
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                        dinoBuyMode === m
+                          ? 'bg-amber-500/25 border-amber-400 text-amber-100'
+                          : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {m === 'adult' ? '🦖 成年恐龍' : '🥚 恐龍蛋（便宜，要等孵化）'}
+                    </button>
+                  ))}
+                  {dinoBuyMode === 'egg' && (
+                    <span className="text-[10px] text-slate-400 truncate">
+                      孵蛋中 {snapshot.progress.eggs.length}/{MAX_EGGS}
+                    </span>
+                  )}
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
                   {dinos.map((cfg) => {
                     const isUnlocked = unlockedSet.has(cfg.id);
+                    const buyTool: ToolMode = dinoBuyMode === 'egg' ? 'egg' : 'dino';
+                    const price = dinoBuyMode === 'egg' ? eggPrice(cfg.cost) : cfg.cost;
                     const isSelected =
                       isUnlocked &&
-                      snapshot.activeTool === 'dino' &&
+                      snapshot.activeTool === buyTool &&
                       snapshot.selectedDinoType === cfg.id;
                     return (
                       <div
@@ -318,19 +373,19 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                             onOpenResearchLab();
                             return;
                           }
-                          onSelectTool('dino', { dinoType: cfg.id });
+                          onSelectTool(buyTool, { dinoType: cfg.id });
                         }}
                         role="button"
                         tabIndex={0}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             if (!isUnlocked) onOpenResearchLab();
-                            else onSelectTool('dino', { dinoType: cfg.id });
+                            else onSelectTool(buyTool, { dinoType: cfg.id });
                           }
                         }}
                         title={
                           isUnlocked
-                            ? `點擊放置 ${cfg.name}`
+                            ? `點擊放置 ${cfg.name}${dinoBuyMode === 'egg' ? '蛋' : ''}`
                             : `尚未解鎖「${cfg.name}」，點擊開啟研究實驗室進行基因解密`
                         }
                         className={`flex items-center gap-2 px-2 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
@@ -354,14 +409,18 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                             </span>
                             {isUnlocked ? (
                               <span className="text-yellow-300 font-mono-num shrink-0">
-                                ${cfg.cost}
+                                ${price}
                               </span>
                             ) : (
                               <span className="text-emerald-300 text-[10px] shrink-0">需研發</span>
                             )}
                           </div>
                           <div className="text-[10px] text-slate-400 truncate">
-                            {isUnlocked ? `${cfg.diet} · +$${cfg.income}/次` : '點擊前往實驗室解鎖'}
+                            {isUnlocked
+                              ? dinoBuyMode === 'egg'
+                                ? `${cfg.diet} · 孵出寶寶`
+                                : `${cfg.diet} · +$${cfg.income}/次`
+                              : '點擊前往實驗室解鎖'}
                           </div>
                         </div>
                         <button
@@ -378,6 +437,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       </div>
                     );
                   })}
+                </div>
                 </div>
               )}
 

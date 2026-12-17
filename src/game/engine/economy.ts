@@ -145,7 +145,8 @@ export const economyMethods = {
       this.arenaPopularityBonus +
       fenceSatBonus +
       ticketDelta +
-      weatherSatDelta;
+      weatherSatDelta +
+      this.getSeasonSatDelta();
 
     this.satisfaction = Math.max(15, Math.min(100, Math.round(raw)));
   },
@@ -340,6 +341,7 @@ export const economyMethods = {
       selectedAnimalKind: this.selectedAnimalKind,
       selectedBiome: this.selectedBiome,
       biomes: this.getBiomeRecord(),
+      progress: this.getProgressSnapshot(),
     };
 
     this.callbacks.onSnapshot(snap);
