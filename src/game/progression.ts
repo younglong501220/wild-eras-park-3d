@@ -207,7 +207,7 @@ export const ACHIEVEMENTS: AchievementConfig[] = [
   { id: 'level_4', name: '傳奇園長', icon: '👑', desc: '園區升到第 4 級「傳奇殿堂」', stat: 'level', need: 4, reward: 5000 },
 ];
 
-export type DiaryTag = 'birth' | 'hatch' | 'egg' | 'grow' | 'season' | 'level' | 'achieve' | 'arrive';
+export type DiaryTag = 'birth' | 'hatch' | 'egg' | 'grow' | 'season' | 'level' | 'achieve' | 'arrive' | 'party';
 
 export const DIARY_TAGS: Record<DiaryTag, { label: string; icon: string }> = {
   birth: { label: '誕生', icon: '🍼' },
@@ -218,6 +218,7 @@ export const DIARY_TAGS: Record<DiaryTag, { label: string; icon: string }> = {
   level: { label: '升級', icon: '⭐' },
   achieve: { label: '成就', icon: '🏆' },
   arrive: { label: '入住', icon: '🏠' },
+  party: { label: '慶祝', icon: '🎉' },
 };
 
 export const MAX_DIARY_ENTRIES = 60;

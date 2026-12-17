@@ -5,8 +5,19 @@ import { DayPhase, WeatherType } from '../types';
 
 import type { ParkEngine } from '../ParkEngine';
 import { _vec3A, _vec3B } from './shared';
+import { backgroundMusic } from '../backgroundMusic';
+import { zoneOf } from '../land';
+import { worldToGrid } from '../worldBuilder';
 
 export const dayWeatherMethods = {
+  /** 背景音樂自動模式：看鏡頭在哪一區、是不是晚上 */
+  updateMusicScene(this: ParkEngine) {
+    const p = this.cameraMode === 'first_person' ? this.camera.position : this.controls.target;
+    const g = worldToGrid(p.x, p.z);
+    const zone = g ? zoneOf(g.gx) : 'street';
+    const scene = zone === 'animal' ? 'animal' : zone === 'dino' ? 'dino' : 'gate';
+    backgroundMusic.setScene(scene, this.getDayPhase(this.dayProgress) === 'night');
+  },
   getDayPhase(this: ParkEngine, p: number): DayPhase {
     if (p >= 0.25 && p < 0.5) return 'morning';
     if (p >= 0.5 && p < 0.72) return 'afternoon';

@@ -60,7 +60,8 @@ export const ManagementModal: React.FC<ManagementModalProps> = ({
     snapshot.lastCycleFinance.staffWages +
     snapshot.lastCycleFinance.facilityUpkeep +
     snapshot.lastCycleFinance.dinoUpkeep +
-    snapshot.lastCycleFinance.feedCost;
+    snapshot.lastCycleFinance.feedCost +
+    (snapshot.lastCycleFinance.eventCost ?? 0);
   const lastNet = lastRev - lastExp;
 
   const roles: StaffRole[] = ['cleaner', 'keeper', 'security'];
@@ -218,6 +219,12 @@ export const ManagementModal: React.FC<ManagementModalProps> = ({
                       -${snapshot.lastCycleFinance.feedCost}
                     </span>
                   </div>
+                  {(snapshot.lastCycleFinance.eventCost ?? 0) > 0 && (
+                    <div className="flex justify-between">
+                      <span>慶祝活動（煙火、氣球）</span>
+                      <span className="text-rose-300 font-mono-num">-${snapshot.lastCycleFinance.eventCost}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between pt-1.5 border-t border-white/10 font-bold">
                     <span>上期淨利</span>
                     <span

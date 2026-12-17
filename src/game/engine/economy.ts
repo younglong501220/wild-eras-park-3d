@@ -103,7 +103,8 @@ export const economyMethods = {
               Math.min(8, counts.waveexhibit * 3) +
               this.arenaPopularityBonus +
               fenceSatBonus +
-              ticketDelta
+              ticketDelta +
+              this.getCelebrationSatBonus()
           )
         )
       );
@@ -146,7 +147,8 @@ export const economyMethods = {
       fenceSatBonus +
       ticketDelta +
       weatherSatDelta +
-      this.getSeasonSatDelta();
+      this.getSeasonSatDelta() +
+      this.getCelebrationSatBonus();
 
     this.satisfaction = Math.max(15, Math.min(100, Math.round(raw)));
   },
@@ -199,7 +201,7 @@ export const economyMethods = {
       this.currentFinance.gateRevenue +
       this.currentFinance.ticketRevenue +
       this.currentFinance.shopRevenue;
-    const net = totalRev - totalExpenses - this.currentFinance.feedCost;
+    const net = totalRev - totalExpenses - this.currentFinance.feedCost - this.currentFinance.eventCost;
 
     this.lastFinance = { ...this.currentFinance };
     this.currentFinance = emptyFinance();
@@ -342,6 +344,7 @@ export const economyMethods = {
       selectedBiome: this.selectedBiome,
       biomes: this.getBiomeRecord(),
       progress: this.getProgressSnapshot(),
+      celebration: this.getCelebrationSnapshot(),
     };
 
     this.callbacks.onSnapshot(snap);

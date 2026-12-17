@@ -31,6 +31,7 @@ export function emptyFinance(): FinancialSummary {
     facilityUpkeep: 0,
     dinoUpkeep: 0,
     feedCost: 0,
+    eventCost: 0,
   };
 }
 

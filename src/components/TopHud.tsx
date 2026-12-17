@@ -25,6 +25,7 @@ import {
 } from '../game/config';
 import { DayPhase, GameSnapshot, TimeMode, WeatherMode, WeatherType } from '../game/types';
 import { MusicControl } from './MusicControl';
+import { backgroundMusic } from '../game/backgroundMusic';
 import { PARK_LEVELS, SEASONS } from '../game/progression';
 
 interface TopHudProps {
@@ -143,7 +144,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         : Volume2;
 
   return (
-    <header className="fixed top-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-4 px-5 py-2.5 rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl max-w-[97vw]">
+    <header className="fixed top-3 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-4 px-5 py-2.5 rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl max-w-[97vw]">
       {/* Brand (Gate Name & Ticket Price) */}
       <div className="flex items-center gap-2 pr-4 border-r border-white/15 shrink-0">
         <button
@@ -427,8 +428,14 @@ export const TopHud: React.FC<TopHudProps> = ({
           <span className="hidden md:inline">重置視角</span>
         </button>
 
-        {/* 背景音樂：開關、西式／中式切換、音量 */}
-        <MusicControl />
+        {/* 背景音樂：自動換歌、輪播、固定一首、無音樂、全部靜音、音量 */}
+        <MusicControl
+          soundMuted={snapshot.soundMuted}
+          onSetAllMuted={(muted) => {
+            backgroundMusic.setMuted(muted);
+            if (snapshot.soundMuted !== muted) onToggleSoundMute();
+          }}
+        />
 
         {/* Mute Toggle + Adjustable Sound Volume Slider */}
         <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/10 border border-white/20 shrink-0">

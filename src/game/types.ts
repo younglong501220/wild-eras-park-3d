@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { AnimalKind, BiomeKey, AnimalSpeciesConfig } from './animals/animalSpecies';
 import type { AnimalModel } from './animals/animalModels';
 import type { DiaryTag, SeasonKey } from './progression';
+import type { CelebrationSnapshot } from './celebration';
 
 export type DietType = '肉食' | '草食' | '飛行';
 
@@ -233,6 +234,8 @@ export interface FinancialSummary {
   facilityUpkeep: number;
   dinoUpkeep: number;
   feedCost: number;
+  /** 慶祝活動（煙火、氣球彩帶）的花費 */
+  eventCost: number;
 }
 
 export interface DinoSnapshot {
@@ -351,6 +354,8 @@ export interface GameSnapshot {
   biomes: Record<string, BiomeKey>;
   /** 第三階段：等級、成就、四季、日記、恐龍蛋（也會一起存檔） */
   progress: ProgressSnapshot;
+  /** 慶祝活動：能不能放、正在放、冷卻 */
+  celebration: CelebrationSnapshot;
 }
 
 export interface DiaryEntry {

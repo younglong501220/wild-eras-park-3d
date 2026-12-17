@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CelebrationButton } from './CelebrationButton';
 import { ChevronDown, ChevronUp, Eye, Hammer, Info, LandPlot, Lock, Swords, Zap } from 'lucide-react';
 import { DINO_SPECIES, FACILITY_CONFIGS, FENCE_COST } from '../game/config';
 import { FacilityKey, GameSnapshot, ToolMode } from '../game/types';
@@ -30,6 +31,7 @@ interface BottomDockProps {
   onInspectSpecies: (speciesType: number) => void;
   onOpenResearchLab: () => void;
   onOpenArena: () => void;
+  onStartCelebration: () => void;
 }
 
 type CatalogTab = 'animals' | 'biomes' | 'dinos' | 'shops' | 'utilities';
@@ -40,6 +42,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   onInspectSpecies,
   onOpenResearchLab,
   onOpenArena,
+  onStartCelebration,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<CatalogTab>('animals');
@@ -90,6 +93,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   return (
     <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center w-[min(1180px,97vw)] pointer-events-none">
+      {/* 遊客多的時候：放煙火或氣球彩帶 */}
+      <div className="mb-1.5 flex justify-center">
+        <CelebrationButton celebration={snapshot.celebration} money={snapshot.money} onStart={onStartCelebration} />
+      </div>
+
       {/* Collapse / Expand toggle */}
       <button
         onClick={() => setCollapsed((c) => !c)}

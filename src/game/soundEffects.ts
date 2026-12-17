@@ -1070,6 +1070,113 @@ export class ParkSoundEffects {
     }
   }
 
+  /** 執行一段需要 AudioContext 在跑的合成音效 */
+  private runWhenReady(fn: (ctx: AudioContext, dest: AudioNode, t: number) => void): void {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const trigger = () => {
+      if (this.muted || ctx.state !== 'running') return;
+      fn(ctx, this.masterGain || ctx.destination, ctx.currentTime);
+    };
+    if (ctx.state === 'suspended') {
+      void ctx.resume().then(trigger).catch(() => {});
+    } else {
+      trigger();
+    }
+  }
+
+  private noiseBuffer: AudioBuffer | null = null;
+  private getNoise(ctx: AudioContext): AudioBuffer {
+    if (!this.noiseBuffer || this.noiseBuffer.sampleRate !== ctx.sampleRate) {
+      const len = Math.floor(ctx.sampleRate * 1.2);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noiseBuffer = buf;
+    }
+    return this.noiseBuffer;
+  }
+
+  /** 煙火升空的咻聲 */
+  public playFireworkLaunch(): void {
+    this.runWhenReady((ctx, dest, t) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(700 + Math.random() * 200, t);
+      osc.frequency.exponentialRampToValueAtTime(1900 + Math.random() * 400, t + 0.9);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.035, t + 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(t);
+      osc.stop(t + 1);
+    });
+  }
+
+  /** 煙火炸開的砰聲和劈啪聲；distance 越遠越小聲 */
+  public playFireworkBurst(distance = 30): void {
+    this.runWhenReady((ctx, dest, t) => {
+      const loud = Math.max(0.35, Math.min(1, 34 / Math.max(10, distance)));
+      // 低沉的砰
+      const boom = ctx.createBufferSource();
+      boom.buffer = this.getNoise(ctx);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(900, t);
+      lp.frequency.exponentialRampToValueAtTime(120, t + 0.6);
+      const g1 = ctx.createGain();
+      g1.gain.setValueAtTime(0.001, t);
+      g1.gain.linearRampToValueAtTime(0.32 * loud, t + 0.012);
+      g1.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+      boom.connect(lp);
+      lp.connect(g1);
+      g1.connect(dest);
+      boom.start(t, Math.random() * 0.3, 0.8);
+      // 劈啪的碎響
+      for (let i = 0; i < 7; i++) {
+        const at = t + 0.25 + Math.random() * 0.7;
+        const c = ctx.createBufferSource();
+        c.buffer = this.getNoise(ctx);
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(2800, at);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, at);
+        g.gain.linearRampToValueAtTime(0.05 * loud, at + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+        c.connect(hp);
+        hp.connect(g);
+        g.connect(dest);
+        c.start(at, Math.random() * 0.8, 0.06);
+      }
+    });
+  }
+
+  /** 放氣球的歡樂號角聲 */
+  public playPartyHorn(): void {
+    this.runWhenReady((ctx, dest, t) => {
+      const notes = [392, 523.25, 659.25, 783.99];
+      notes.forEach((f, i) => {
+        const at = t + i * 0.09;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(f, at);
+        osc.frequency.linearRampToValueAtTime(f * 1.03, at + 0.18);
+        gain.gain.setValueAtTime(0.001, at);
+        gain.gain.linearRampToValueAtTime(0.035, at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, at + 0.28);
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(at);
+        osc.stop(at + 0.3);
+      });
+    });
+  }
+
   public dispose(): void {
     for (const em of this.activeEmitters) {
       try {

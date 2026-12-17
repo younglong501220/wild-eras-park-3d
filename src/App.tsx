@@ -16,6 +16,7 @@ import { ManagementModal } from './components/ManagementModal';
 import { ResearchLabModal } from './components/ResearchLabModal';
 import { ShowcaseModal } from './components/ShowcaseModal';
 import { TopHud } from './components/TopHud';
+import { CelebrationButton } from './components/CelebrationButton';
 import {
   BASE_UNLOCKED_SPECIES_IDS,
   CYCLE_DURATION,
@@ -29,6 +30,7 @@ import {
 } from './game/config';
 import { ParkEngine } from './game/ParkEngine';
 import { STARTING_PLOTS } from './game/land';
+import { INITIAL_CELEBRATION } from './game/celebration';
 import { Celebration, GameSnapshot, GridCellSave, ProgressSnapshot, StaffRole, ToolMode } from './game/types';
 
 // 萬獸紀元樂園自己的存檔，和原本的恐龍大亨、動物王國分開
@@ -106,6 +108,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
     facilityUpkeep: 0,
     dinoUpkeep: 0,
     feedCost: 0,
+    eventCost: 0,
   },
   lastCycleFinance: {
     gateRevenue: 0,
@@ -115,6 +118,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
     facilityUpkeep: 0,
     dinoUpkeep: 0,
     feedCost: 0,
+    eventCost: 0,
   },
   dinosaurs: [],
   activeTool: 'inspect',
@@ -148,6 +152,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
   selectedBiome: 'savanna',
   biomes: {},
   progress: INITIAL_PROGRESS,
+  celebration: INITIAL_CELEBRATION,
 };
 
 function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } {
@@ -194,6 +199,7 @@ function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } 
           ? parsed.unlockedSpeciesIds
           : BASE_UNLOCKED_SPECIES_IDS,
       cameraMode: 'overview',
+      celebration: INITIAL_CELEBRATION,
     };
     return { snapshot: merged, hasSaved: true };
   } catch {
@@ -492,7 +498,19 @@ export default function App() {
           onInspectSpecies={handleInspectSpecies}
           onOpenResearchLab={() => setResearchOpen(true)}
           onOpenArena={() => setArenaOpen(true)}
+          onStartCelebration={() => engineRef.current?.startCelebration()}
         />
+      )}
+
+      {/* 第一人稱漫步時也能放煙火、氣球 */}
+      {snapshot.cameraMode === 'first_person' && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+          <CelebrationButton
+            celebration={snapshot.celebration}
+            money={snapshot.money}
+            onStart={() => engineRef.current?.startCelebration()}
+          />
+        </div>
       )}
 
       {/* 點動物後的小卡 */}
