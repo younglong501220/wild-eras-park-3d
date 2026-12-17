@@ -3,7 +3,7 @@
 export type CelebrationKind = 'fireworks' | 'balloons';
 
 /** 園內遊客至少要這麼多人，才會出現慶祝按鈕 */
-export const CELEBRATION_MIN_VISITORS = 14;
+export const CELEBRATION_MIN_VISITORS = 12;
 /** 放完一次之後，要等這麼多秒才能再放 */
 export const CELEBRATION_COOLDOWN_SECONDS = 120;
 /** 放完之後，遊客滿意度加多少、維持幾秒 */
@@ -39,8 +39,10 @@ export const CELEBRATION_CONFIGS: Record<
 export interface CelebrationSnapshot {
   /** 現在這個時段可以放哪一種（白天氣球、黃昏和晚上煙火） */
   kind: CelebrationKind;
-  /** 遊客夠多，按鈕會出現 */
+  /** 遊客夠多，按鈕可以按 */
   crowdReady: boolean;
+  /** 目前園內遊客人數 */
+  visitors: number;
   /** 正在放 */
   active: boolean;
   /** 還要等幾秒才能再放 */
@@ -53,6 +55,7 @@ export interface CelebrationSnapshot {
 export const INITIAL_CELEBRATION: CelebrationSnapshot = {
   kind: 'balloons',
   crowdReady: false,
+  visitors: 0,
   active: false,
   cooldownLeft: 0,
   cost: CELEBRATION_CONFIGS.balloons.cost,

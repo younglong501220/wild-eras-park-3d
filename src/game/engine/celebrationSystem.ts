@@ -141,6 +141,7 @@ export const celebrationSystemMethods = {
     return {
       kind,
       crowdReady: this.visitors.length >= CELEBRATION_MIN_VISITORS,
+      visitors: this.visitors.length,
       active: this.celebrationActive !== null,
       cooldownLeft: Math.ceil(this.celebrationCooldown),
       cost: CELEBRATION_CONFIGS[kind].cost,

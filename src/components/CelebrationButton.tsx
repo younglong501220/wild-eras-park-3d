@@ -1,5 +1,5 @@
 import React from 'react';
-import { CELEBRATION_CONFIGS, CELEBRATION_SAT_BONUS, type CelebrationSnapshot } from '../game/celebration';
+import { CELEBRATION_CONFIGS, CELEBRATION_MIN_VISITORS, CELEBRATION_SAT_BONUS, type CelebrationSnapshot } from '../game/celebration';
 
 interface CelebrationButtonProps {
   celebration: CelebrationSnapshot;
@@ -33,7 +33,21 @@ export const CelebrationButton: React.FC<CelebrationButtonProps> = ({ celebratio
     );
   }
 
-  if (!celebration.crowdReady) return boost ? <div className="pointer-events-auto flex items-center gap-2">{boost}</div> : null;
+  if (!celebration.crowdReady) {
+    // 遊客還不夠多：一樣顯示，讓玩家知道還差幾位
+    return (
+      <div className="pointer-events-auto flex items-center gap-2">
+        <span
+          title={`園內遊客到 ${CELEBRATION_MIN_VISITORS} 位就能${cfg.button}（白天放氣球和彩帶，黃昏和晚上放煙火）`}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/85 border border-white/15 text-xs font-bold text-slate-300 shadow-lg whitespace-nowrap"
+        >
+          <span className="text-sm leading-none opacity-70">{cfg.icon}</span>
+          {cfg.button}：遊客 {celebration.visitors}／{CELEBRATION_MIN_VISITORS} 位
+        </span>
+        {boost}
+      </div>
+    );
+  }
 
   const waiting = celebration.cooldownLeft > 0;
   const poor = money < celebration.cost;
