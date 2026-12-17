@@ -147,9 +147,31 @@ export const staffSystemMethods = {
           }
           s.targetDinoId = null;
         }
+        // 餵食飢餓動物（花的是動物的飼料錢）
+        if (s.targetAnimalId != null) {
+          const animal = this.animals.find((a) => a.id === s.targetAnimalId);
+          if (animal && animal.hunger < 70) this.feedAnimal(animal.id, true);
+          s.targetAnimalId = null;
+        }
+        const hungryAnimal = this.animals
+          .filter((a) => a.hunger < 45)
+          .sort((a, b) => a.hunger - b.hunger)[0];
         const hungry = this.dinosaurs
           .filter((d) => d.satiety < 65)
           .sort((a, b) => a.satiety - b.satiety)[0];
+        if (hungryAnimal && (!hungry || hungryAnimal.hunger / 100 < hungry.satiety / 100)) {
+          const path = this.findPathBFS(
+            curGrid.gx,
+            curGrid.gz,
+            (x, z) => Math.hypot(x - hungryAnimal.gx, z - hungryAnimal.gz) <= 2.6
+          );
+          if (path) {
+            s.targetAnimalId = hungryAnimal.id;
+            s.path = path;
+            s.workTimer = this.unlockedTechs.has('staff_keeper_boost') ? 0.55 : 1.0;
+            continue;
+          }
+        }
         if (hungry) {
           const path = this.findPathBFS(
             curGrid.gx,

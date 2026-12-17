@@ -97,13 +97,22 @@ export const gridInputMethods = {
       const ok = this.getPlotPurchaseState(plot).ok && this.money >= this.getNextLandPrice();
       mat.color.setHex(ok ? 0x10b981 : 0xef4444);
     } else if (this.activeTool === 'demolish') {
-      const hasObj = this.grid[gx][gz] !== null || this.findDinoAtCell(gx, gz) !== null;
+      const hasObj =
+        this.grid[gx][gz] !== null ||
+        this.findDinoAtCell(gx, gz) !== null ||
+        this.findAnimalAtCell(gx, gz) !== null;
       mat.color.setHex(hasObj ? 0xf59e0b : 0x64748b);
     } else if (this.activeTool === 'dino') {
       const ok =
         this.canBuildAtCell(gx, gz) &&
         this.checkDinoEnclosureCompatibility(gx, gz, this.selectedDinoType).ok;
       mat.color.setHex(ok && this.isDinoZoneCell(gx, gz) ? 0x10b981 : 0xef4444);
+    } else if (this.activeTool === 'animal') {
+      const ok = !this.isCellBlockedForAnimal(gx, gz) && !this.findAnimalAtCell(gx, gz);
+      mat.color.setHex(ok ? 0x10b981 : 0xef4444);
+    } else if (this.activeTool === 'biome') {
+      const ok = this.isAnimalZoneCell(gx, gz) && this.grid[gx][gz] === null;
+      mat.color.setHex(ok ? 0x38bdf8 : 0xef4444);
     } else {
       mat.color.setHex(this.canBuildAtCell(gx, gz) ? 0x10b981 : 0xef4444);
     }
@@ -204,6 +213,7 @@ export const gridInputMethods = {
     if (!this.isCellOwned(gx, gz)) return false;
     if (this.grid[gx][gz] !== null) return false;
     if (this.findDinoAtCell(gx, gz) !== null) return false;
+    if (this.findAnimalAtCell(gx, gz) !== null) return false;
     return true;
   },
   handleGridClick(this: ParkEngine, gx: number, gz: number): void {
@@ -226,6 +236,8 @@ export const gridInputMethods = {
           this.scene.remove(cellObj.mesh);
           this.grid[gx][gz] = null;
           refreshFenceAndNeighbors(this.grid, gx, gz, this.fenceTier);
+          this.refreshBiomeDecor(gx, gz);
+          this.refreshAnimalHabitats();
           const refund = Math.floor(FENCE_COST * 0.5);
           this.money += refund;
           this.callbacks.onToast(`已拆除高壓柵欄，退還 $${refund}`, 'info');
@@ -236,6 +248,8 @@ export const gridInputMethods = {
             this.wavePools = this.wavePools.filter((p) => p !== cellObj.mesh);
           }
           this.grid[gx][gz] = null;
+          this.refreshBiomeDecor(gx, gz);
+          this.refreshAnimalHabitats();
           const refund = Math.floor(fCfg.cost * 0.5);
           this.money += refund;
           this.callbacks.onToast(`已拆除 ${fCfg.name}，退還 $${refund}`, 'info');
@@ -258,7 +272,13 @@ export const gridInputMethods = {
         return;
       }
 
-      this.callbacks.onToast('此格沒有可拆除的設施或恐龍', 'warn');
+      const animal = this.findAnimalAtCell(gx, gz);
+      if (animal) {
+        this.sellAnimal(animal.id);
+        return;
+      }
+
+      this.callbacks.onToast('此格沒有可拆除的設施、恐龍或動物', 'warn');
       return;
     }
 
@@ -273,12 +293,17 @@ export const gridInputMethods = {
     }
 
     if (!this.isCellOwned(gx, gz)) {
-      this.callbacks.onToast(
-        zoneOf(gx) === 'animal'
-          ? '左邊的動物區會在下一階段開放'
-          : '這塊地還沒買，請先用「購買土地」買下來',
-        'warn'
-      );
+      this.callbacks.onToast('這塊地還沒買，請先用「購買土地」買下來', 'warn');
+      return;
+    }
+
+    if (tool === 'biome') {
+      this.paintBiomeAt(gx, gz);
+      return;
+    }
+
+    if (tool === 'animal') {
+      this.placeAnimalAt(gx, gz);
       return;
     }
 
@@ -288,7 +313,7 @@ export const gridInputMethods = {
     }
 
     if (!this.canBuildAtCell(gx, gz)) {
-      this.callbacks.onToast('此格已有柵欄、設施或恐龍，請選擇其他空草地！', 'warn');
+      this.callbacks.onToast('此格已有柵欄、設施或動物，請選擇其他空地！', 'warn');
       return;
     }
 
@@ -308,6 +333,8 @@ export const gridInputMethods = {
       this.scene.add(mesh);
       this.grid[gx][gz] = { type: 'fence', mesh, gx, gz };
       refreshFenceAndNeighbors(this.grid, gx, gz, this.fenceTier);
+      this.refreshBiomeDecor(gx, gz);
+      this.refreshAnimalHabitats();
       this.recalcMetrics();
       this.emitSnapshot();
       return;
@@ -324,6 +351,8 @@ export const gridInputMethods = {
       const mesh = this.createFacilityMesh(fCfg.key, gx, gz);
       this.scene.add(mesh);
       this.grid[gx][gz] = { type: 'facility', facilityKey: fCfg.key, mesh, gx, gz };
+      this.refreshBiomeDecor(gx, gz);
+      this.refreshAnimalHabitats();
       if (fCfg.key === 'waveexhibit') {
         this.wavePools.push(mesh);
       }

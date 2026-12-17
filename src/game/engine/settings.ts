@@ -4,16 +4,23 @@ import { DEFAULT_PARK_NAME, DEFAULT_WEATHER_STAGE_SECONDS, MAX_DAY_CYCLE_SECONDS
 import { FacilityKey, TimeMode, ToolMode, WeatherMode } from '../types';
 
 import type { ParkEngine } from '../ParkEngine';
+import type { AnimalKind, BiomeKey } from '../animals/animalSpecies';
 import { _vec3A, _vec3B } from './shared';
 
 export const settingsMethods = {
   // ===========================================================================
   // Public API for React UI
   // ===========================================================================
-  setTool(this: ParkEngine, mode: ToolMode, opts?: { dinoType?: number; facilityKey?: FacilityKey }): void {
+  setTool(
+    this: ParkEngine,
+    mode: ToolMode,
+    opts?: { dinoType?: number; facilityKey?: FacilityKey; animalKind?: AnimalKind; biome?: BiomeKey }
+  ): void {
     this.activeTool = mode;
     if (opts?.dinoType !== undefined) this.selectedDinoType = opts.dinoType;
     if (opts?.facilityKey !== undefined) this.selectedFacilityKey = opts.facilityKey;
+    if (opts?.animalKind !== undefined) this.selectedAnimalKind = opts.animalKind;
+    if (opts?.biome !== undefined) this.selectedBiome = opts.biome;
     this.hoverIndicator.visible = false;
     this.emitSnapshot();
   },

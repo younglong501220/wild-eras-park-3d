@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+import type { AnimalKind, BiomeKey, AnimalSpeciesConfig } from './animals/animalSpecies';
+import type { AnimalModel } from './animals/animalModels';
+
 export type DietType = '肉食' | '草食' | '飛行';
 
 export interface DinoSpeciesConfig {
@@ -60,7 +63,7 @@ export interface StaffRoleConfig {
   desc: string;
 }
 
-export type ToolMode = 'inspect' | 'fence' | 'demolish' | 'dino' | 'facility' | 'land';
+export type ToolMode = 'inspect' | 'fence' | 'demolish' | 'dino' | 'facility' | 'land' | 'animal' | 'biome';
 
 export interface GridCellObject {
   type: 'fence' | 'facility';
@@ -113,12 +116,69 @@ export interface DinoEntity {
   vocalCooldown?: number;
 }
 
+export interface AnimalEntity {
+  id: number;
+  kind: AnimalKind;
+  config: AnimalSpeciesConfig;
+  model: AnimalModel;
+  mesh: THREE.Group;
+  gx: number;
+  gz: number;
+  targetGx: number;
+  targetGz: number;
+  targetWorld: THREE.Vector3;
+  isMoving: boolean;
+  idleTimer: number;
+  animPhase: number;
+  /** 0-100，越高越飽 */
+  hunger: number;
+  /** 0-100 */
+  happiness: number;
+  /** 0-100：所在獸欄有多少比例是牠喜歡的地形 */
+  habitatScore: number;
+  /** 所在獸欄的格數 */
+  penTiles: number;
+  showCooldown: number;
+  /** 正在表演的剩餘秒數 */
+  showTimer: number;
+  eatTimer: number;
+  totalViews: number;
+  totalRevenue: number;
+  vocalCooldown: number;
+  name: string;
+  gender: '♂' | '♀';
+  prop?: THREE.Object3D | null;
+}
+
+export interface AnimalSnapshot {
+  id: number;
+  kind: AnimalKind;
+  name: string;
+  speciesName: string;
+  icon: string;
+  gender: '♂' | '♀';
+  hunger: number;
+  happiness: number;
+  habitatScore: number;
+  penTiles: number;
+  /** 同一個圍欄裡所有動物加起來需要的格數 */
+  penNeed: number;
+  /** 同一個圍欄裡有幾隻動物（含自己） */
+  penMates: number;
+  showCooldown: number;
+  totalViews: number;
+  totalRevenue: number;
+  gx: number;
+  gz: number;
+}
+
 export interface VisitorEntity {
   id: number;
   mesh: THREE.Group;
   state: 'entering' | 'walking' | 'viewing' | 'seeking_facility' | 'using_facility' | 'leaving';
   path: THREE.Vector3[];
   targetDinoId: number | null;
+  targetAnimalId: number | null;
   targetFacility: { gx: number; gz: number; key: FacilityKey } | null;
   waitTimer: number;
   viewsLeft: number;
@@ -143,6 +203,8 @@ export interface StaffEntity {
   workTimer: number;
   targetLitterId: number | null;
   targetDinoId: number | null;
+  /** 飼養員正要去餵的動物 */
+  targetAnimalId?: number | null;
   speed: number;
   animPhase: number;
 }
@@ -273,4 +335,9 @@ export interface GameSnapshot {
   ownedPlots: string[];
   /** 下一塊地的價格 */
   nextLandPrice: number;
+  animals: AnimalSnapshot[];
+  selectedAnimalKind: AnimalKind;
+  selectedBiome: BiomeKey;
+  /** 每個格子的地形（只記不是草地的），key 是 "gx,gz" */
+  biomes: Record<string, BiomeKey>;
 }

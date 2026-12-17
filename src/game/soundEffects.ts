@@ -600,6 +600,119 @@ export class ParkSoundEffects {
   }
 
   /**
+   * 動物叫聲（程式合成，6 種聲音類型）：獅吼、吱吱、象鳴、狼嚎、鳥鳴、水花。
+   */
+  public playAnimalCall(
+    soundType: 'roar' | 'squeak' | 'trumpet' | 'howl' | 'bird' | 'splash',
+    worldPos?: THREE.Vector3,
+    trackObj?: THREE.Object3D,
+    loud = false
+  ): void {
+    if (this.muted) return;
+    if (!this.isWithinHearingRange(worldPos)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const trigger = () => {
+      if (this.muted || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+      const dur = soundType === 'howl' ? 1.6 : soundType === 'trumpet' ? 1.0 : 0.7;
+      const dest = this.createSpatialDestination(ctx, worldPos, trackObj, dur, 12, 70);
+      const vol = loud ? 0.2 : 0.11;
+
+      const tone = (
+        type: OscillatorType,
+        f0: number,
+        f1: number,
+        start: number,
+        len: number,
+        peak: number,
+        lp = 2400,
+        vibrato = 0
+      ) => {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f0, t + start);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + start + len);
+        if (vibrato > 0) {
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.value = 7;
+          lfoGain.gain.value = vibrato;
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+          lfo.start(t + start);
+          lfo.stop(t + start + len + 0.05);
+        }
+        filter.type = 'lowpass';
+        filter.frequency.value = lp;
+        gain.gain.setValueAtTime(0.001, t + start);
+        gain.gain.linearRampToValueAtTime(peak, t + start + Math.min(0.08, len * 0.2));
+        gain.gain.exponentialRampToValueAtTime(0.001, t + start + len);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        osc.start(t + start);
+        osc.stop(t + start + len + 0.02);
+      };
+
+      const noise = (start: number, len: number, peak: number, hp: number, lp: number) => {
+        const frames = Math.floor(ctx.sampleRate * len);
+        const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < frames; i++) data[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const hpF = ctx.createBiquadFilter();
+        hpF.type = 'highpass';
+        hpF.frequency.value = hp;
+        const lpF = ctx.createBiquadFilter();
+        lpF.type = 'lowpass';
+        lpF.frequency.value = lp;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, t + start);
+        gain.gain.linearRampToValueAtTime(peak, t + start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + start + len);
+        src.connect(hpF);
+        hpF.connect(lpF);
+        lpF.connect(gain);
+        gain.connect(dest);
+        src.start(t + start);
+        src.stop(t + start + len);
+      };
+
+      if (soundType === 'roar') {
+        tone('sawtooth', 150, 70, 0, 0.75, vol, 520, 8);
+        noise(0, 0.6, vol * 0.5, 80, 700);
+      } else if (soundType === 'squeak') {
+        tone('sine', 900, 1400, 0, 0.12, vol * 0.8);
+        tone('sine', 1000, 1600, 0.16, 0.12, vol * 0.8);
+      } else if (soundType === 'trumpet') {
+        tone('sawtooth', 320, 520, 0, 0.9, vol, 1800, 14);
+      } else if (soundType === 'howl') {
+        tone('sine', 360, 620, 0, 0.6, vol, 1800, 5);
+        tone('sine', 620, 400, 0.6, 0.9, vol, 1800, 5);
+      } else if (soundType === 'bird') {
+        for (let i = 0; i < 3; i++) tone('square', 1800 + i * 200, 2600, i * 0.12, 0.08, vol * 0.45, 4200);
+      } else {
+        noise(0, 0.5, vol * 0.9, 600, 5200);
+        tone('sine', 500, 200, 0.05, 0.25, vol * 0.4);
+      }
+    };
+
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(trigger)
+        .catch(() => {});
+    } else {
+      trigger();
+    }
+  }
+
+  /**
    * 遊客與商店或設施互動（購買飲料／冰淇淋／熱狗／禮品，或體驗設施服務）觸發 3D 空間音效
    */
   public playShopInteraction(

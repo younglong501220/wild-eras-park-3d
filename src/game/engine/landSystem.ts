@@ -107,7 +107,11 @@ export const landSystemMethods = {
     this.money -= price;
     this.ownedPlots.add(plot.id);
     this.refreshLandVisuals();
-    this.callbacks.onToast(`買下新土地！恐龍區又大了一塊（花費 $${price.toLocaleString()}）`, 'success');
+    this.refreshAnimalHabitats();
+    this.callbacks.onToast(
+      `買下新土地！${plot.zone === 'animal' ? '動物區' : '恐龍區'}又大了一塊（花費 $${price.toLocaleString()}）`,
+      'success'
+    );
     this.recalcMetrics();
     this.emitSnapshot();
   },
@@ -140,7 +144,10 @@ export const landSystemMethods = {
       const { gx, gz } = tile.userData as { gx: number; gz: number };
       if (isStreetCell(gx, gz)) continue;
       if (this.isCellOwned(gx, gz)) {
-        tile.material = mats.owned[(gx + gz) % 2];
+        tile.material =
+          zoneOf(gx) === 'animal'
+            ? this.getBiomeTileMaterial(this.getBiome(gx, gz), gx, gz)
+            : mats.owned[(gx + gz) % 2];
       } else if (zoneOf(gx) === 'animal') {
         tile.material = mats.animal;
       } else {
@@ -166,7 +173,8 @@ export const landSystemMethods = {
 
     const price = this.getNextLandPrice();
     for (const plot of LAND_PLOTS) {
-      if (plot.zone !== 'dino' || this.ownedPlots.has(plot.id)) continue;
+      if (this.ownedPlots.has(plot.id)) continue;
+      if (plot.zone === 'animal' && !ANIMAL_ZONE_OPEN) continue;
       const buyable = this.getPlotPurchaseState(plot).ok;
       const sign = makeLabelSprite(
         buyable ? ['可購地', `$${price.toLocaleString()}`] : ['未開發', '先買旁邊的地'],

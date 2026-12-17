@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnalyticsDashboardModal } from './components/AnalyticsDashboardModal';
 import { ArenaModal } from './components/ArenaModal';
-import { BottomDock } from './components/BottomDock';
+import { AnimalPanel } from './components/AnimalPanel';
+import { BottomDock, ToolOptions } from './components/BottomDock';
 import { CapturedPhoto, FirstPersonOverlay } from './components/FirstPersonOverlay';
 import { GateSettingsModal } from './components/GateSettingsModal';
 import { ManagementModal } from './components/ManagementModal';
@@ -26,7 +27,7 @@ import {
 } from './game/config';
 import { ParkEngine } from './game/ParkEngine';
 import { STARTING_PLOTS } from './game/land';
-import { FacilityKey, GameSnapshot, GridCellSave, StaffRole, ToolMode } from './game/types';
+import { GameSnapshot, GridCellSave, StaffRole, ToolMode } from './game/types';
 
 // 萬獸紀元樂園自己的存檔，和原本的恐龍大亨、動物王國分開
 const SNAPSHOT_STORAGE_KEY = 'wild_eras_park_3d_snapshot_v1';
@@ -122,6 +123,10 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
   arenaPopularityBonus: 0,
   ownedPlots: [...STARTING_PLOTS],
   nextLandPrice: 0,
+  animals: [],
+  selectedAnimalKind: 'penguin',
+  selectedBiome: 'savanna',
+  biomes: {},
 };
 
 function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } {
@@ -155,6 +160,8 @@ function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } 
         ...(parsed.lastCycleFinance || {}),
       },
       dinosaurs: Array.isArray(parsed.dinosaurs) ? parsed.dinosaurs : [],
+      animals: Array.isArray(parsed.animals) ? parsed.animals : [],
+      biomes: parsed.biomes && typeof parsed.biomes === 'object' ? parsed.biomes : {},
       analyticsHistory: Array.isArray(parsed.analyticsHistory) ? parsed.analyticsHistory : [],
       unlockedTechs: Array.isArray(parsed.unlockedTechs) ? parsed.unlockedTechs : [],
       unlockedSpeciesIds:
@@ -213,6 +220,7 @@ export default function App() {
   const [showcaseOpen, setShowcaseOpen] = useState(false);
   const [showcaseSpecies, setShowcaseSpecies] = useState(1);
   const [inspectedDinoId, setInspectedDinoId] = useState<number | null>(null);
+  const [selectedAnimalId, setSelectedAnimalId] = useState<number | null>(null);
   const [capturedPhotos, setCapturedPhotos] = useState<CapturedPhoto[]>([]);
   const [webglError, setWebglError] = useState<string | null>(null);
   const snapshotRef = useRef<GameSnapshot>(snapshot);
@@ -251,6 +259,9 @@ export default function App() {
           },
           onOpenGateSettings: () => {
             setGateSettingsOpen(true);
+          },
+          onSelectAnimal: (animalId) => {
+            setSelectedAnimalId(animalId);
           },
           onOpenArena: () => {
             setArenaOpen(true);
@@ -309,10 +320,7 @@ export default function App() {
     engineRef.current?.resetParkProgress();
   };
 
-  const handleSelectTool = (
-    mode: ToolMode,
-    opts?: { dinoType?: number; facilityKey?: FacilityKey }
-  ) => {
+  const handleSelectTool = (mode: ToolMode, opts?: ToolOptions) => {
     engineRef.current?.setTool(mode, opts);
   };
 
@@ -432,6 +440,18 @@ export default function App() {
           onInspectSpecies={handleInspectSpecies}
           onOpenResearchLab={() => setResearchOpen(true)}
           onOpenArena={() => setArenaOpen(true)}
+        />
+      )}
+
+      {/* 點動物後的小卡 */}
+      {snapshot.cameraMode === 'overview' && (
+        <AnimalPanel
+          animalId={selectedAnimalId}
+          snapshot={snapshot}
+          onClose={() => setSelectedAnimalId(null)}
+          onFeed={(id) => engineRef.current?.feedAnimal(id)}
+          onPerform={(id) => engineRef.current?.performAnimalShow(id)}
+          onSell={(id) => engineRef.current?.sellAnimal(id)}
         />
       )}
 

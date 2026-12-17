@@ -6,6 +6,7 @@ import { createFenceMesh, createStaffMesh, refreshFenceAndNeighbors } from '../p
 import { DinoEntity, GameSnapshot, GridCellSave, StaffRole, TechId } from '../types';
 import { gridToWorld, isEntranceCell } from '../worldBuilder';
 import { STARTING_PLOTS } from '../land';
+import { isAnimalKind, isBiomeKey } from '../animals/animalSpecies';
 
 import type { ParkEngine } from '../ParkEngine';
 import { _vec3A, _vec3B, emptyFinance } from './shared';
@@ -50,6 +51,7 @@ export const persistenceMethods = {
       this.scene.remove(d.mesh);
     }
     this.dinosaurs = [];
+    this.clearAnimals();
 
     // Clear visitors, staff, litter
     for (const v of this.visitors) this.scene.remove(v.mesh);
@@ -70,6 +72,8 @@ export const persistenceMethods = {
     this.activeTool = 'inspect';
     this.selectedDinoType = 1;
     this.selectedFacilityKey = 'drink';
+    this.selectedAnimalKind = 'penguin';
+    this.selectedBiome = 'savanna';
     this.timeMode = 'auto';
     this.dayCycleDuration = DEFAULT_DAY_CYCLE_SECONDS;
     this.dayProgress = 0.34;
@@ -91,6 +95,7 @@ export const persistenceMethods = {
     this.nextId = 1;
     this.ownedPlots = new Set<string>(STARTING_PLOTS);
     this.refreshLandVisuals();
+    this.refreshAllBiomeDecor();
 
     this.seedStarterWaveExhibit();
     this.updateDayNight(0);
@@ -133,6 +138,8 @@ export const persistenceMethods = {
       if (saved.selectedFacilityKey && FACILITY_CONFIGS[saved.selectedFacilityKey]) {
         this.selectedFacilityKey = saved.selectedFacilityKey;
       }
+      if (isAnimalKind(saved.selectedAnimalKind)) this.selectedAnimalKind = saved.selectedAnimalKind;
+      if (isBiomeKey(saved.selectedBiome)) this.selectedBiome = saved.selectedBiome;
       if (saved.timeMode) this.timeMode = saved.timeMode;
       if (typeof saved.dayCycleDuration === 'number' && Number.isFinite(saved.dayCycleDuration)) {
         this.dayCycleDuration = Math.max(
@@ -309,6 +316,11 @@ export const persistenceMethods = {
         this.dinosaurs.push(entity);
         this.loadDinosaurModel(entity, bodyRig, animParts);
       }
+    }
+
+    // 還原動物區的地形和動物（要在柵欄、設施放回去之後）
+    if (saved) {
+      this.restoreAnimals(saved.animals, saved.biomes);
     }
 
     // Restore hired staff counts

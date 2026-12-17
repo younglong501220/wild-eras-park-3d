@@ -2,16 +2,31 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Eye, Hammer, Info, LandPlot, Lock, Swords, Zap } from 'lucide-react';
 import { DINO_SPECIES, FACILITY_CONFIGS, FENCE_COST } from '../game/config';
 import { FacilityKey, GameSnapshot, ToolMode } from '../game/types';
+import {
+  ANIMAL_ORDER,
+  ANIMAL_SPECIES,
+  AnimalKind,
+  BIOME_CONFIGS,
+  BIOME_ORDER,
+  BiomeKey,
+} from '../game/animals/animalSpecies';
+
+export type ToolOptions = {
+  dinoType?: number;
+  facilityKey?: FacilityKey;
+  animalKind?: AnimalKind;
+  biome?: BiomeKey;
+};
 
 interface BottomDockProps {
   snapshot: GameSnapshot;
-  onSelectTool: (mode: ToolMode, opts?: { dinoType?: number; facilityKey?: FacilityKey }) => void;
+  onSelectTool: (mode: ToolMode, opts?: ToolOptions) => void;
   onInspectSpecies: (speciesType: number) => void;
   onOpenResearchLab: () => void;
   onOpenArena: () => void;
 }
 
-type CatalogTab = 'dinos' | 'shops' | 'utilities';
+type CatalogTab = 'animals' | 'biomes' | 'dinos' | 'shops' | 'utilities';
 
 export const BottomDock: React.FC<BottomDockProps> = ({
   snapshot,
@@ -21,7 +36,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   onOpenArena,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
-  const [activeTab, setActiveTab] = useState<CatalogTab>('dinos');
+  const [activeTab, setActiveTab] = useState<CatalogTab>('animals');
 
   const dinos = Object.values(DINO_SPECIES);
   const shops = Object.values(FACILITY_CONFIGS).filter((f) => f.category === 'shop');
@@ -31,11 +46,19 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const getModeLabel = () => {
     switch (snapshot.activeTool) {
       case 'inspect':
-        return '觀察模式：點選恐龍看 3D 展示，或點南側大門改名與調整門票';
+        return '觀察模式：點動物看狀態、點恐龍看 3D 展示，或點南側大門改名與調整門票';
+      case 'animal': {
+        const a = ANIMAL_SPECIES[snapshot.selectedAnimalKind];
+        return `放入【${a.name}】($${a.cost})：放在左邊動物區，牠喜歡${a.biomeLabel}`;
+      }
+      case 'biome': {
+        const b = BIOME_CONFIGS[snapshot.selectedBiome];
+        return `鋪【${b.name}】地形（每格 $${b.cost}）：點左邊動物區已買的地`;
+      }
       case 'fence':
         return `建造高壓柵欄 ($${FENCE_COST})：點擊草地自動連線`;
       case 'demolish':
-        return '拆除回收模式：點擊設施或恐龍退還 50% 資金';
+        return '拆除回收模式：點擊設施、動物或恐龍退還 50% 資金';
       case 'dino': {
         const cfg = DINO_SPECIES[snapshot.selectedDinoType];
         const ruleHint =
@@ -68,7 +91,27 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <section className="pointer-events-auto w-full rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl p-3 flex flex-col gap-2.5">
           {/* Header Tabs & Active Mode Status */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full">
+              <button
+                onClick={() => setActiveTab('animals')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeTab === 'animals'
+                    ? 'bg-orange-500/25 text-orange-200 border border-orange-400/50'
+                    : 'bg-white/5 text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                動物 ({ANIMAL_ORDER.length}種)
+              </button>
+              <button
+                onClick={() => setActiveTab('biomes')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeTab === 'biomes'
+                    ? 'bg-lime-500/25 text-lime-200 border border-lime-400/50'
+                    : 'bg-white/5 text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                動物區地形
+              </button>
               <button
                 onClick={() => setActiveTab('dinos')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -121,7 +164,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 <Eye className="w-4 h-4 shrink-0 text-sky-300" />
                 <div className="min-w-0">
                   <div className="text-xs font-bold whitespace-nowrap">觀察 / 檢視</div>
-                  <div className="text-[10px] text-slate-400 truncate">點恐龍看展示</div>
+                  <div className="text-[10px] text-slate-400 truncate">點動物、恐龍看狀態</div>
                 </div>
               </button>
 
@@ -163,7 +206,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     <span>拆除回收</span>
                     <span className="text-rose-300 text-[10px]">退50%</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate">移除設施恐龍</div>
+                  <div className="text-[10px] text-slate-400 truncate">移除設施、動物、恐龍</div>
                 </div>
               </button>
 
@@ -181,13 +224,84 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     <span>購買土地</span>
                     <span className="text-yellow-300 font-mono-num">${snapshot.nextLandPrice.toLocaleString()}</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate">擴大恐龍區</div>
+                  <div className="text-[10px] text-slate-400 truncate">擴大動物區或恐龍區</div>
                 </div>
               </button>
             </div>
 
             {/* Right Catalog Grid */}
             <div className="flex-1 min-w-0">
+              {activeTab === 'animals' && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
+                  {ANIMAL_ORDER.map((kind) => {
+                    const a = ANIMAL_SPECIES[kind];
+                    const isSelected =
+                      snapshot.activeTool === 'animal' && snapshot.selectedAnimalKind === kind;
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => onSelectTool('animal', { animalKind: kind })}
+                        title={`${a.name}：${a.habit}`}
+                        className={`flex items-center gap-2 px-2 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-orange-500/25 border-orange-400 shadow-sm'
+                            : 'bg-white/5 border-white/10 hover:bg-white/15'
+                        }`}
+                      >
+                        <span className="text-lg leading-none shrink-0" aria-hidden>
+                          {a.icon}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1 text-xs font-bold">
+                            <span className="truncate">{a.name}</span>
+                            <span className="text-yellow-300 font-mono-num shrink-0">${a.cost}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {a.favoriteBiomes.map((b) => BIOME_CONFIGS[b].icon).join('')} {a.biomeLabel}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {activeTab === 'biomes' && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                  {BIOME_ORDER.map((key) => {
+                    const b = BIOME_CONFIGS[key];
+                    const isSelected = snapshot.activeTool === 'biome' && snapshot.selectedBiome === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => onSelectTool('biome', { biome: key })}
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-lime-500/25 border-lime-400'
+                            : 'bg-white/5 border-white/10 hover:bg-white/15'
+                        }`}
+                      >
+                        <div
+                          className="w-7 h-7 rounded-lg shrink-0 border border-white/30 flex items-center justify-center text-sm"
+                          style={{ backgroundColor: `#${b.colors[0].toString(16).padStart(6, '0')}` }}
+                        >
+                          {b.icon}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between text-xs font-bold">
+                            <span>{b.name}</span>
+                            <span className="text-yellow-300 font-mono-num">{b.cost > 0 ? `$${b.cost}` : '免費'}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">{b.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {activeTab === 'dinos' && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
                   {dinos.map((cfg) => {

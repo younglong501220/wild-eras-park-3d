@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VisitorExclaimKind } from './soundEffects';
-import { DinoEntity, FacilityConfig, FacilityKey, VisitorEntity } from './types';
+import { AnimalEntity, DinoEntity, FacilityConfig, FacilityKey, VisitorEntity } from './types';
 
 export interface VisitorInit {
   id: number;
@@ -27,6 +27,7 @@ export class Visitor implements VisitorEntity {
   public state: VisitorEntity['state'];
   public path: THREE.Vector3[];
   public targetDinoId: number | null = null;
+  public targetAnimalId: number | null = null;
   public targetFacility: { gx: number; gz: number; key: FacilityKey } | null = null;
   public waitTimer = 0;
   public viewsLeft: number;
@@ -159,5 +160,33 @@ export class Visitor implements VisitorEntity {
     }
 
     return { earned, reaction, isHighPopularity, exclaimPopup };
+  }
+
+  /**
+   * 遊客觀賞動物：收益看園區滿意度與動物的快樂度，正在表演時加倍
+   */
+  public interactWithAnimal(animal: AnimalEntity, parkSatisfaction: number): DinoViewingOutcome {
+    const satFactor = 0.72 + (parkSatisfaction / 100) * 0.52;
+    const moodFactor = 0.55 + (animal.happiness / 100) * 0.65;
+    const showBonus = animal.showTimer > 0 ? 1.6 : 1;
+    const earned = Math.max(1, Math.round(animal.config.income * 0.55 * satFactor * moodFactor * showBonus));
+
+    animal.totalViews += 1;
+    animal.totalRevenue += earned;
+
+    let reaction: VisitorExclaimKind = 'delight';
+    let exclaimPopup: string | null = null;
+    if (animal.showTimer > 0) {
+      reaction = 'awe';
+      this.excitement = Math.min(100, this.excitement + 14);
+      exclaimPopup = `${animal.config.show.icon} 好厲害！`;
+    } else if (animal.happiness < 45) {
+      reaction = 'mild';
+      this.excitement = Math.max(25, this.excitement - 6);
+    } else {
+      this.excitement = Math.min(100, this.excitement + 7);
+      if (animal.happiness >= 80 && Math.random() < 0.3) exclaimPopup = '😊 好可愛！';
+    }
+    return { earned, reaction, isHighPopularity: animal.happiness >= 80, exclaimPopup };
   }
 }

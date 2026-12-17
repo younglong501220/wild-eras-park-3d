@@ -111,6 +111,7 @@ export const visitorSystemMethods = {
         const cell = this.grid[nx][nz];
         if (cell !== null) continue; // 柵欄與建築不可直接穿過
         if (!this.isCellOwned(nx, nz)) continue; // 還沒買的地不能走
+        if (this.isWaterCell(nx, nz)) continue; // 水池地形不能走
         visited[nx][nz] = true;
         parent[nx][nz] = cur;
         queue.push({ gx: nx, gz: nz });
@@ -183,8 +184,8 @@ export const visitorSystemMethods = {
       }
     }
 
-    // 2. 若沒有恐龍（且也不去水波展區）或已逛完，離開公園
-    if (this.dinosaurs.length === 0 || v.viewsLeft <= 0) {
+    // 2. 若沒有恐龍和動物（且也不去水波展區）或已逛完，離開公園
+    if ((this.dinosaurs.length === 0 && this.animals.length === 0) || v.viewsLeft <= 0) {
       v.state = 'leaving';
       const exitCell = ENTRANCE_CELLS[0];
       const path =
@@ -195,11 +196,26 @@ export const visitorSystemMethods = {
       return;
     }
 
-    // 3. 加權挑選高人氣恐龍去觀賞
-    const dino = this.dinosaurs[Math.floor(Math.random() * this.dinosaurs.length)];
-    v.targetDinoId = dino.id;
+    // 3. 從恐龍和動物裡隨機挑一隻去觀賞
+    const total = this.dinosaurs.length + this.animals.length;
+    const pick = Math.floor(Math.random() * total);
+    let goalGx: number;
+    let goalGz: number;
+    if (pick < this.dinosaurs.length) {
+      const dino = this.dinosaurs[pick];
+      v.targetDinoId = dino.id;
+      v.targetAnimalId = null;
+      goalGx = dino.gx;
+      goalGz = dino.gz;
+    } else {
+      const animal = this.animals[pick - this.dinosaurs.length];
+      v.targetAnimalId = animal.id;
+      v.targetDinoId = null;
+      goalGx = animal.gx;
+      goalGz = animal.gz;
+    }
     const path = this.findPathBFS(curGrid.gx, curGrid.gz, (x, z) => {
-      const d = Math.hypot(x - dino.gx, z - dino.gz);
+      const d = Math.hypot(x - goalGx, z - goalGz);
       return d >= 1.0 && d <= 2.9;
     });
 
@@ -235,10 +251,11 @@ export const visitorSystemMethods = {
     const fairPrice = this.getFairTicketPrice();
     const feedback = this.getTicketFeedback(fairPrice);
 
+    const creatureCount = this.dinosaurs.length + this.animals.length;
     let targetCap =
-      this.dinosaurs.length === 0
+      creatureCount === 0
         ? 2
-        : Math.min(MAX_VISITORS, 4 + this.dinosaurs.length * 2 + this.getShopCount());
+        : Math.min(MAX_VISITORS, 4 + creatureCount * 2 + this.getShopCount());
 
     let spawnInterval = VISITOR_SPAWN_INTERVAL;
     if (feedback === 'cheap') {
@@ -279,10 +296,12 @@ export const visitorSystemMethods = {
 
         if (v.state === 'viewing') {
           const targetDino = this.dinosaurs.find((d) => d.id === v.targetDinoId);
-          if (targetDino) {
+          const targetAnimal = targetDino ? undefined : this.animals.find((a) => a.id === v.targetAnimalId);
+          const lookAt = targetDino ? targetDino.mesh.position : targetAnimal ? targetAnimal.mesh.position : null;
+          if (lookAt) {
             v.mesh.rotation.y = Math.atan2(
-              targetDino.mesh.position.x - v.mesh.position.x,
-              targetDino.mesh.position.z - v.mesh.position.z
+              lookAt.x - v.mesh.position.x,
+              lookAt.z - v.mesh.position.z
             );
           }
         }
@@ -323,7 +342,22 @@ export const visitorSystemMethods = {
         } else if (v.state === 'walking') {
           v.state = 'viewing';
           v.waitTimer = 1.9 + Math.random() * 1.2;
-          const dino = this.dinosaurs.find((d) => d.id === v.targetDinoId);
+          const animal = v.targetAnimalId !== null ? this.animals.find((a) => a.id === v.targetAnimalId) : undefined;
+          if (animal) {
+            const outcome = v.interactWithAnimal(animal, this.satisfaction);
+            this.money += outcome.earned;
+            this.currentFinance.ticketRevenue += outcome.earned;
+            this.recordRevenue(outcome.earned);
+            this.soundEffects.playVisitorExclaim(outcome.reaction, v.mesh.position, v.mesh);
+            this.spawnPopup(
+              v.mesh.position,
+              outcome.exclaimPopup
+                ? `+$${outcome.earned} ${outcome.exclaimPopup}`
+                : `+$${outcome.earned}`,
+              'ticket'
+            );
+          }
+          const dino = animal ? undefined : this.dinosaurs.find((d) => d.id === v.targetDinoId);
           if (dino) {
             const outcome = v.interactWithDinosaur(dino, this.satisfaction);
             const geneIncomeBonus = this.unlockedTechs.has('gene_attraction_boost')

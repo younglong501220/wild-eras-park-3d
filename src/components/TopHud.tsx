@@ -166,9 +166,12 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
 
         <div className="flex flex-col">
-          <span className="text-[11px] text-slate-400 whitespace-nowrap">恐龍總數</span>
-          <span className="text-base font-extrabold text-emerald-300 font-mono-num whitespace-nowrap">
-            {snapshot.dinoCount} 隻 · {snapshot.uniqueSpeciesCount}/{Object.keys(DINO_SPECIES).length} 種
+          <span className="text-[11px] text-slate-400 whitespace-nowrap">動物 · 恐龍</span>
+          <span
+            className="text-base font-extrabold text-emerald-300 font-mono-num whitespace-nowrap"
+            title={`恐龍 ${snapshot.uniqueSpeciesCount}/${Object.keys(DINO_SPECIES).length} 種`}
+          >
+            {snapshot.animals.length} 隻 · {snapshot.dinoCount} 隻
           </span>
         </div>
 

@@ -40,6 +40,7 @@ export interface EngineCallbacks {
   onSelectDinoForShowcase: (dinoId: number, speciesType: number) => void;
   onOpenGateSettings?: () => void;
   onOpenArena?: () => void;
+  onSelectAnimal?: (animalId: number) => void;
   onFloatingText: (screenX: number, screenY: number, text: string, variant: 'ticket' | 'shop') => void;
 }
 

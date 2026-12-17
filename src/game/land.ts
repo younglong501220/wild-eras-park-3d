@@ -43,11 +43,11 @@ export const LAND_PLOTS: LandPlot[] = COLS.flatMap((c) =>
 
 const PLOT_BY_ID = new Map(LAND_PLOTS.map((p) => [p.id, p]));
 
-/** 新園區一開始就擁有的地：恐龍區靠主街那一欄的南邊三塊。 */
-export const STARTING_PLOTS = ['C1', 'C2', 'C3'];
+/** 新園區一開始就擁有的地：恐龍區靠主街的南邊三塊，加上動物區靠主街的南邊兩塊。 */
+export const STARTING_PLOTS = ['C1', 'C2', 'C3', 'B2', 'B3'];
 
-/** 動物區要到第二階段才開放。 */
-export const ANIMAL_ZONE_OPEN = false;
+/** 動物區已在第二階段開放。 */
+export const ANIMAL_ZONE_OPEN = true;
 
 export const LAND_BASE_PRICE = 4000;
 export const LAND_PRICE_STEP = 2500;

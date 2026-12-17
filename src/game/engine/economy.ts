@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ANIMAL_ORDER } from '../animals/animalSpecies';
 
 import { DINO_SPECIES, FACILITY_CONFIGS, GRID_SIZE, STAFF_CONFIGS } from '../config';
 import { FacilityKey, GameSnapshot, StaffRole } from '../types';
@@ -20,9 +21,12 @@ export const economyMethods = {
     return count;
   },
   getFairTicketPrice(this: ParkEngine): number {
-    const uniqueSpecies = new Set(this.dinosaurs.map((d) => d.type)).size;
+    const uniqueSpecies =
+      new Set(this.dinosaurs.map((d) => d.type)).size + new Set(this.animals.map((a) => a.kind)).size;
     const shopCount = this.getShopCount();
-    return Math.round(40 + uniqueSpecies * 10 + this.dinosaurs.length * 4 + shopCount * 3);
+    return Math.round(
+      40 + uniqueSpecies * 10 + this.dinosaurs.length * 4 + this.animals.length * 3 + shopCount * 3
+    );
   },
   getTicketFeedback(this: ParkEngine, fairPrice: number): 'cheap' | 'fair' | 'expensive' {
     if (this.ticketPrice <= fairPrice * 0.85) return 'cheap';
@@ -85,7 +89,7 @@ export const economyMethods = {
     const fenceSatBonus = this.fenceTier === 3 ? 6 : this.fenceTier === 2 ? 2 : 0;
 
     // 遊客滿意度 = 恐龍多樣性與表現 + 商店與公共設施覆蓋（含護理站、服務站、水波展區、競技場）+ 安全與整潔 + 門票性價比
-    if (this.dinosaurs.length === 0) {
+    if (this.dinosaurs.length === 0 && this.animals.length === 0) {
       this.satisfaction = Math.max(
         15,
         Math.min(
@@ -106,11 +110,15 @@ export const economyMethods = {
       return;
     }
 
-    const uniqueSpecies = new Set(this.dinosaurs.map((d) => d.type)).size;
+    // 恐龍和動物一起算：種類越多、表現（動物看快樂度）越好，遊客越滿意
+    const uniqueSpecies =
+      new Set(this.dinosaurs.map((d) => d.type)).size + new Set(this.animals.map((a) => a.kind)).size;
     const avgPerf =
-      this.dinosaurs.reduce((acc, d) => acc + d.performanceScore, 0) / this.dinosaurs.length;
+      (this.dinosaurs.reduce((acc, d) => acc + d.performanceScore, 0) +
+        this.animals.reduce((acc, a) => acc + a.happiness, 0)) /
+      (this.dinosaurs.length + this.animals.length);
 
-    const totalSpeciesCount = Object.keys(DINO_SPECIES).length;
+    const totalSpeciesCount = Object.keys(DINO_SPECIES).length + ANIMAL_ORDER.length;
     const speciesBonus = (uniqueSpecies / totalSpeciesCount) * 26;
     const perfBonus = (avgPerf / 100) * 18;
     const shopBonus = Math.min(12, (counts.drink + counts.icecream + counts.hotdog + counts.gift) * 3);
@@ -177,6 +185,7 @@ export const economyMethods = {
 
     let dinoUpkeep = 0;
     for (const d of this.dinosaurs) dinoUpkeep += d.config.upkeep;
+    for (const a of this.animals) dinoUpkeep += a.config.upkeep;
 
     const totalExpenses = staffWages + facilityUpkeep + dinoUpkeep;
     this.money -= totalExpenses;
@@ -327,6 +336,10 @@ export const economyMethods = {
       arenaPopularityBonus: this.arenaPopularityBonus,
       ownedPlots: Array.from(this.ownedPlots),
       nextLandPrice: this.getNextLandPrice(),
+      animals: this.getAnimalSnapshots(),
+      selectedAnimalKind: this.selectedAnimalKind,
+      selectedBiome: this.selectedBiome,
+      biomes: this.getBiomeRecord(),
     };
 
     this.callbacks.onSnapshot(snap);
