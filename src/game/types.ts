@@ -39,7 +39,9 @@ export type FacilityKey =
   | 'nursing'
   | 'service'
   | 'waveexhibit'
-  | 'arena';
+  | 'arena'
+  | 'ferriswheel'
+  | 'fountain';
 
 export interface FacilityConfig {
   key: FacilityKey;
@@ -48,12 +50,12 @@ export interface FacilityConfig {
   cost: number;
   upkeep: number;
   revenue: number;
-  needType: 'thirst' | 'hunger' | 'souvenir' | 'toilet' | 'cleanliness' | 'medical' | 'service' | 'exhibit';
+  needType: 'thirst' | 'hunger' | 'souvenir' | 'toilet' | 'cleanliness' | 'medical' | 'service' | 'exhibit' | 'ride' | 'relax';
   colorHex: string;
   desc: string;
 }
 
-export type StaffRole = 'cleaner' | 'keeper' | 'security';
+export type StaffRole = 'cleaner' | 'keeper' | 'security' | 'performer';
 
 export interface StaffRoleConfig {
   role: StaffRole;
@@ -178,6 +180,10 @@ export interface AnimalSnapshot {
   growth: number;
   /** 0-100：這一對的繁殖進度（沒有在繁殖就是 0） */
   breedProgress: number;
+  /** 季節和天氣對牠心情的影響（正的是開心） */
+  climateDelta: number;
+  /** 季節和天氣對牠心情的說明（空字串代表沒影響） */
+  climateNote: string;
   /** 為什麼還不能生寶寶（空字串代表條件都符合） */
   breedHint: string;
 }
@@ -201,6 +207,22 @@ export interface VisitorEntity {
   guided: boolean;
   desireGift: boolean;
   excitement?: number;
+  /** 最想看什麼：動物迷、恐龍迷、兩種都愛 */
+  fan?: VisitorFan;
+}
+
+export type VisitorFan = 'animal' | 'dino' | 'both';
+
+/** 遊客心情和喜好統計 */
+export interface VisitorMoodSnapshot {
+  happy: number;
+  ok: number;
+  unhappy: number;
+  animalFans: number;
+  dinoFans: number;
+  bothFans: number;
+  /** 最近遊客最常抱怨或稱讚的一件事 */
+  topThought: string;
 }
 
 export interface StaffEntity {
@@ -215,6 +237,12 @@ export interface StaffEntity {
   targetDinoId: number | null;
   /** 飼養員正要去餵的動物 */
   targetAnimalId?: number | null;
+  /** 表演員：正在表演的剩餘秒數 */
+  performTimer?: number;
+  /** 表演員：走到目的地後要開始表演 */
+  performNext?: boolean;
+  /** 表演員：下一次收打賞的倒數 */
+  tipTimer?: number;
   speed: number;
   animPhase: number;
 }
@@ -267,7 +295,7 @@ export type WeatherMode = 'auto' | WeatherType;
 
 export type CameraMode = 'overview' | 'first_person';
 
-export type TechBranch = 'species' | 'fence' | 'operations';
+export type TechBranch = 'species' | 'fence' | 'operations' | 'animals';
 
 export type TechId =
   | 'species_fukuiraptor'
@@ -278,7 +306,11 @@ export type TechId =
   | 'staff_cleaner_boost'
   | 'staff_keeper_boost'
   | 'staff_security_boost'
-  | 'gene_attraction_boost';
+  | 'gene_attraction_boost'
+  | 'animal_premium_feed'
+  | 'animal_enrichment'
+  | 'animal_show_training'
+  | 'animal_vet_clinic';
 
 export interface TechNodeConfig {
   id: TechId;
@@ -356,6 +388,8 @@ export interface GameSnapshot {
   progress: ProgressSnapshot;
   /** 慶祝活動：能不能放、正在放、冷卻 */
   celebration: CelebrationSnapshot;
+  /** 遊客心情和喜好 */
+  visitorMood: VisitorMoodSnapshot;
 }
 
 export interface DiaryEntry {

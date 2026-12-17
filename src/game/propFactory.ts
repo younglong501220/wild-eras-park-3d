@@ -336,10 +336,10 @@ export function createVisitorMesh(): THREE.Group {
 export function createStaffMesh(role: StaffRole): THREE.Group {
   const cfg = STAFF_CONFIGS[role];
   const { group, headGroup, armL, armR, torsoGroup } = createRealisticHuman({
-    skinColor: SKIN_TONES[role === 'cleaner' ? 1 : role === 'keeper' ? 2 : 0],
-    hairColor: HAIR_COLORS[role === 'security' ? 0 : 1],
+    skinColor: SKIN_TONES[role === 'cleaner' ? 1 : role === 'keeper' ? 2 : role === 'performer' ? 3 : 0],
+    hairColor: HAIR_COLORS[role === 'security' ? 0 : role === 'performer' ? 2 : 1],
     shirtColor: cfg.shirtColor,
-    pantsColor: role === 'security' ? 0x0f172a : 0x334155,
+    pantsColor: role === 'security' ? 0x0f172a : role === 'performer' ? 0x7c3aed : 0x334155,
     shoeColor: 0x0f172a,
     hairStyle: 'short',
     scale: 1.03,
@@ -362,6 +362,28 @@ export function createStaffMesh(role: StaffRole): THREE.Group {
     headGroup.add(cylPart(0.1, 0.12, 0.09, 0xb45309, 0, 0.14, 0, 0.8, 0.02, 12));
     // Feed bucket in left hand
     armL.add(cylPart(0.11, 0.085, 0.2, 0xf97316, -0.02, -0.44, 0.04, 0.45, 0.25, 12));
+  } else if (role === 'performer') {
+    // 表演員：彩色小丑帽、領結、三顆拋接球
+    const hat = new THREE.Mesh(
+      new THREE.ConeGeometry(0.13, 0.34, 12),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
+    );
+    hat.position.set(0, 0.26, 0);
+    hat.rotation.z = 0.18;
+    headGroup.add(hat);
+    headGroup.add(spherePart(0.05, 0xef4444, -0.03, 0.43, 0));
+    torsoGroup.add(spherePart(0.05, 0xef4444, -0.05, 0.47, 0.13, 1.2, 0.8, 0.6));
+    torsoGroup.add(spherePart(0.05, 0xef4444, 0.05, 0.47, 0.13, 1.2, 0.8, 0.6));
+    torsoGroup.add(spherePart(0.035, 0xfacc15, 0, 0.3, 0.13));
+    torsoGroup.add(spherePart(0.035, 0x22c55e, 0, 0.18, 0.13));
+    const balls: THREE.Mesh[] = [];
+    [0xef4444, 0x3b82f6, 0xfacc15].forEach((c, i) => {
+      const ball = spherePart(0.07, c, 0, 1.25 + i * 0.1, 0.3, 1, 1, 1, 0.35, 0.1);
+      ball.visible = false;
+      group.add(ball);
+      balls.push(ball);
+    });
+    group.userData.jugglingBalls = balls;
   } else {
     // Peaked police cap + silver badge + glowing flashlight
     torsoGroup.add(boxPart(0.05, 0.05, 0.02, 0xe2e8f0, 0.06, 0.34, 0.13, 0.2, 0.85));
@@ -461,8 +483,24 @@ export function createFacilityMesh(key: FacilityKey): THREE.Group {
       group.add(boxPart(1.15, 0.62, 0.12, 0x38bdf8, 0, 0.75, 0.7, 0.15, 0.2, 0x0ea5e9, 0.25));
       group.add(boxPart(1.75, 0.22, 1.68, 0xf59e0b, 0, 1.4, 0, 0.5, 0.15));
       group.add(boxPart(1.25, 0.28, 0.24, 0x1e293b, 0, 1.65, 0.66, 0.4, 0.4));
-      group.add(spherePart(0.25, 0xfbbf24, 0, 1.76, -0.05, 0.9, 0.8, 1.4, 0.25, 0.85));
-      group.add(spherePart(0.16, 0xfbbf24, 0, 2.04, 0.24, 0.85, 0.85, 1.25, 0.25, 0.85));
+      // 招牌上的熊貓和恐龍玩偶：動物和恐龍的紀念品店
+      group.add(spherePart(0.2, 0xf8fafc, -0.35, 1.78, 0, 1, 0.9, 1));
+      group.add(spherePart(0.15, 0xf8fafc, -0.35, 2.06, 0.02));
+      group.add(spherePart(0.06, 0x111827, -0.45, 2.17, 0.02));
+      group.add(spherePart(0.06, 0x111827, -0.25, 2.17, 0.02));
+      group.add(spherePart(0.04, 0x111827, -0.4, 2.07, 0.14, 1, 1.3, 0.6));
+      group.add(spherePart(0.04, 0x111827, -0.3, 2.07, 0.14, 1, 1.3, 0.6));
+      group.add(spherePart(0.09, 0x111827, -0.5, 1.78, 0.08));
+      group.add(spherePart(0.09, 0x111827, -0.2, 1.78, 0.08));
+      group.add(spherePart(0.19, 0x22c55e, 0.38, 1.78, 0, 1.2, 0.85, 1));
+      const dinoNeck = cylPart(0.07, 0.09, 0.36, 0x22c55e, 0.48, 2.0, 0.05);
+      dinoNeck.rotation.z = -0.35;
+      group.add(dinoNeck);
+      group.add(spherePart(0.1, 0x16a34a, 0.55, 2.2, 0.1, 1.3, 0.9, 1));
+      const dinoTail = cylPart(0.02, 0.07, 0.34, 0x16a34a, 0.18, 1.74, -0.05);
+      dinoTail.rotation.z = 1.2;
+      group.add(dinoTail);
+      for (let i = 0; i < 3; i++) group.add(spherePart(0.035, 0xfacc15, 0.28 + i * 0.1, 1.95 - i * 0.02, 0));
       break;
     }
 
@@ -662,6 +700,106 @@ export function createFacilityMesh(key: FacilityKey): THREE.Group {
       group.add(boxPart(0.14, 0.72, 0.14, 0x991b1b, 0.34, 0.5, 0.85, 0.5, 0.3));
       group.add(boxPart(0.86, 0.18, 0.18, 0x1e293b, 0, 0.92, 0.85, 0.4, 0.5));
       group.add(boxPart(0.54, 0.1, 0.2, 0xf59e0b, 0, 0.92, 0.86, 0.25, 0.75, 0xd97706, 0.45));
+      break;
+    }
+
+    case 'ferriswheel': {
+      // 摩天輪：底座、兩側支架、會轉的輪子和 8 個一直保持直立的車廂
+      group.add(boxPart(1.9, 0.16, 1.4, 0x475569, 0, 0.08, 0, 0.85, 0.1));
+      group.add(boxPart(0.7, 0.32, 0.5, 0x7c3aed, 0, 0.32, 0.45, 0.5, 0.2));
+      const hubY = 1.85;
+      const R = 1.25;
+      for (const side of [-1, 1]) {
+        for (const lean of [-1, 1]) {
+          const leg = cylPart(0.045, 0.06, 1.95, 0xe2e8f0, lean * 0.4, hubY / 2 + 0.06, side * 0.28, 0.35, 0.6, 8);
+          leg.rotation.z = lean * 0.24;
+          group.add(leg);
+        }
+      }
+      group.add(cylPart(0.09, 0.09, 0.66, 0x94a3b8, 0, hubY, 0, 0.3, 0.7, 10).rotateX(Math.PI / 2));
+      const wheel = new THREE.Group();
+      wheel.position.set(0, hubY, 0);
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4, metalness: 0.3, emissive: 0xdb2777, emissiveIntensity: 0.25 });
+      for (const z of [-0.2, 0.2]) {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.04, 6, 40), rimMat);
+        rim.position.z = z;
+        wheel.add(rim);
+      }
+      const cabins: THREE.Object3D[] = [];
+      const cabinColors = [0xef4444, 0xf59e0b, 0x22c55e, 0x3b82f6, 0xa855f7, 0xec4899, 0x14b8a6, 0xfacc15];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const spoke = cylPart(0.02, 0.02, R, 0xf8fafc, Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5, 0, 0.3, 0.5, 6);
+        spoke.rotation.z = a - Math.PI / 2;
+        wheel.add(spoke);
+        const lamp = spherePart(0.05, 0xfef08a, Math.cos(a) * R, Math.sin(a) * R, 0.24);
+        (lamp.material as THREE.MeshStandardMaterial).emissive.setHex(0xfacc15);
+        (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.9;
+        wheel.add(lamp);
+        // 車廂掛在輪子上，每幀反向轉回來保持直立
+        const pivot = new THREE.Group();
+        pivot.position.set(Math.cos(a) * R, Math.sin(a) * R, 0);
+        const cabin = new THREE.Group();
+        cabin.add(cylPart(0.012, 0.012, 0.16, 0x94a3b8, 0, -0.08, 0, 0.3, 0.6, 6));
+        cabin.add(boxPart(0.3, 0.26, 0.28, cabinColors[i], 0, -0.3, 0, 0.45, 0.15));
+        cabin.add(boxPart(0.32, 0.05, 0.3, 0xf8fafc, 0, -0.15, 0, 0.4, 0.1));
+        cabin.add(boxPart(0.24, 0.1, 0.29, 0xbae6fd, 0, -0.27, 0, 0.1, 0.3));
+        pivot.add(cabin);
+        wheel.add(pivot);
+        cabins.push(pivot);
+      }
+      wheel.add(spherePart(0.14, 0xfacc15, 0, 0, 0.26));
+      group.add(wheel);
+      group.userData.spinner = wheel;
+      group.userData.cabins = cabins;
+      break;
+    }
+
+    case 'fountain': {
+      // 噴泉：圓形水池、三層台座、會噴水的水柱和水花
+      group.add(cylPart(0.92, 0.95, 0.12, 0x94a3b8, 0, 0.06, 0, 0.85, 0.1, 28));
+      const rimOuter = new THREE.Mesh(
+        new THREE.TorusGeometry(0.84, 0.08, 8, 32),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 })
+      );
+      rimOuter.rotation.x = Math.PI / 2;
+      rimOuter.position.y = 0.28;
+      group.add(rimOuter);
+      group.add(cylPart(0.84, 0.84, 0.22, 0x94a3b8, 0, 0.17, 0, 0.8, 0.1, 28));
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.78,
+        roughness: 0.1,
+        metalness: 0.2,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.18,
+      });
+      const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 28), waterMat);
+      pool.position.y = 0.27;
+      group.add(pool);
+      group.add(cylPart(0.14, 0.2, 0.55, 0xe2e8f0, 0, 0.55, 0, 0.6, 0.1, 14));
+      group.add(cylPart(0.42, 0.3, 0.08, 0xe2e8f0, 0, 0.84, 0, 0.6, 0.1, 20));
+      group.add(cylPart(0.08, 0.11, 0.35, 0xe2e8f0, 0, 1.02, 0, 0.6, 0.1, 12));
+      group.add(cylPart(0.22, 0.16, 0.06, 0xe2e8f0, 0, 1.2, 0, 0.6, 0.1, 16));
+      const jetMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.6,
+        roughness: 0.05,
+        emissive: 0x7dd3fc,
+        emissiveIntensity: 0.3,
+      });
+      const centerJet = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.6, 8), jetMat);
+      centerJet.position.y = 1.5;
+      group.add(centerJet);
+      // 水花：沿拋物線飛的小水珠
+      const dropGeo = new THREE.SphereGeometry(0.035, 6, 4);
+      const drops = new THREE.InstancedMesh(dropGeo, jetMat, 56);
+      drops.frustumCulled = false;
+      group.add(drops);
+      group.userData.fountainJet = centerJet;
+      group.userData.fountainDrops = drops;
       break;
     }
 

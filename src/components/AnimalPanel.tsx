@@ -130,6 +130,13 @@ export const AnimalPanel: React.FC<AnimalPanelProps> = ({
             棲地合適度＝圍欄裡有多少是牠喜歡的地形。用柵欄圍出一塊，再鋪上牠喜歡的地形就會變高。
           </div>
         )}
+        {animal.climateNote && (
+          <div className={animal.climateDelta < 0 ? 'text-amber-300' : 'text-emerald-300'}>
+            <span className="text-slate-400">季節和天氣：</span>
+            {animal.climateNote}（快樂 {animal.climateDelta > 0 ? '+' : ''}
+            {animal.climateDelta}）
+          </div>
+        )}
         <div>
           <span className="text-slate-400">習性：</span>
           {cfg.habit}

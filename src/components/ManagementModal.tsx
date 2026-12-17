@@ -64,7 +64,9 @@ export const ManagementModal: React.FC<ManagementModalProps> = ({
     (snapshot.lastCycleFinance.eventCost ?? 0);
   const lastNet = lastRev - lastExp;
 
-  const roles: StaffRole[] = ['cleaner', 'keeper', 'security'];
+  const roles: StaffRole[] = ['cleaner', 'keeper', 'security', 'performer'];
+  const mood = snapshot.visitorMood;
+  const moodTotal = Math.max(1, mood.happy + mood.ok + mood.unhappy);
 
   return (
     <div
@@ -384,6 +386,41 @@ export const ManagementModal: React.FC<ManagementModalProps> = ({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* 遊客心情與喜好 */}
+          <div className="rounded-xl bg-white/5 border border-white/10 p-4 flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-amber-300">遊客心情與喜好（{snapshot.visitorCount} 位）</h3>
+              {mood.topThought && (
+                <span className="text-xs text-slate-200">
+                  遊客在想：<span className="font-bold">{mood.topThought}</span>
+                </span>
+              )}
+            </div>
+            {snapshot.visitorCount === 0 ? (
+              <div className="text-xs text-slate-400">園區裡還沒有遊客。</div>
+            ) : (
+              <>
+                <div className="flex h-3 rounded-full overflow-hidden bg-white/10">
+                  <div className="bg-emerald-400" style={{ width: `${(mood.happy / moodTotal) * 100}%` }} />
+                  <div className="bg-amber-300" style={{ width: `${(mood.ok / moodTotal) * 100}%` }} />
+                  <div className="bg-rose-400" style={{ width: `${(mood.unhappy / moodTotal) * 100}%` }} />
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-300">
+                  <span>😄 開心 {mood.happy}</span>
+                  <span>🙂 普通 {mood.ok}</span>
+                  <span>😞 不開心 {mood.unhappy}</span>
+                  <span className="text-slate-500">|</span>
+                  <span>🐼 動物迷 {mood.animalFans}</span>
+                  <span>🦖 恐龍迷 {mood.dinoFans}</span>
+                  <span>❤️ 兩種都愛 {mood.bothFans}</span>
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  動物迷大多去看動物，恐龍迷大多去看恐龍，看到最愛的會特別開心。又渴又餓又累的遊客心情會變差，心情太差會提早回家。
+                </div>
+              </>
+            )}
           </div>
 
           {/* Active Dinosaurs Performance & Popularity Table */}

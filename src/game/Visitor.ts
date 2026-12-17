@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VisitorExclaimKind } from './soundEffects';
-import { AnimalEntity, DinoEntity, FacilityConfig, FacilityKey, VisitorEntity } from './types';
+import { AnimalEntity, DinoEntity, FacilityConfig, FacilityKey, VisitorEntity, VisitorFan } from './types';
 
 export interface VisitorInit {
   id: number;
@@ -40,6 +40,10 @@ export class Visitor implements VisitorEntity {
   public guided = false;
   public desireGift: boolean;
   public excitement = 60;
+  /** 最想看什麼：動物迷、恐龍迷、兩種都愛 */
+  public fan: VisitorFan;
+  /** 已經坐過摩天輪 */
+  public rodeWheel = false;
 
   constructor(init: VisitorInit) {
     this.id = init.id;
@@ -54,6 +58,13 @@ export class Visitor implements VisitorEntity {
     this.toilet = 15 + Math.random() * 35;
     this.fatigue = 10 + Math.random() * 25;
     this.desireGift = Math.random() < 0.55;
+    const r = Math.random();
+    this.fan = r < 0.4 ? 'animal' : r < 0.7 ? 'dino' : 'both';
+  }
+
+  /** 看到自己最想看的種類，會特別開心 */
+  public isFavorite(kind: 'animal' | 'dino'): boolean {
+    return this.fan === 'both' || this.fan === kind;
   }
 
   public updateNeeds(dt: number): void {
@@ -62,6 +73,9 @@ export class Visitor implements VisitorEntity {
     this.hunger = Math.min(100, this.hunger + dt * 1.9);
     this.toilet = Math.min(100, this.toilet + dt * 1.8);
     this.fatigue = Math.min(100, this.fatigue + dt * 1.55);
+    // 又渴又餓又累，心情會慢慢變差
+    const worst = Math.max(this.thirst, this.hunger, this.toilet, this.fatigue);
+    if (worst > 85) this.excitement = Math.max(5, this.excitement - dt * 1.2);
   }
 
   public updateWalkMotion(): void {
@@ -108,6 +122,21 @@ export class Visitor implements VisitorEntity {
       this.guided = true;
       this.viewsLeft += 1;
     }
+    if (fCfg.needType === 'ride') {
+      // 摩天輪：坐比較久，看整座樂園
+      this.rodeWheel = true;
+      this.waitTimer = 4.5;
+      this.fatigue = Math.max(0, this.fatigue - 12);
+      this.excitement = Math.min(100, this.excitement + 18);
+      popups.push({ text: '🎡 好高！看得到整座樂園', variant: 'shop' });
+    }
+    if (fCfg.needType === 'relax') {
+      // 噴泉：坐下來休息、拍照
+      this.waitTimer = 2.6;
+      this.fatigue = Math.max(0, this.fatigue - 40);
+      this.excitement = Math.min(100, this.excitement + 6);
+      popups.push({ text: '⛲ 休息一下、拍張照', variant: 'shop' });
+    }
 
     if (fCfg.revenue > 0) {
       popups.push({ text: `+$${fCfg.revenue} ${fCfg.name}`, variant: 'shop' });
@@ -141,6 +170,10 @@ export class Visitor implements VisitorEntity {
     let reaction: VisitorExclaimKind = 'delight';
     let exclaimPopup: string | null = null;
     const isHighPopularity = dino.popularity >= 78 && dino.performanceScore >= 65;
+    if (this.fan === 'dino') {
+      this.excitement = Math.min(100, this.excitement + 6);
+      if (Math.random() < 0.25) exclaimPopup = '🦖 我最愛恐龍了！';
+    }
 
     if (dino.performanceScore < 50) {
       reaction = 'mild';
@@ -178,6 +211,10 @@ export class Visitor implements VisitorEntity {
 
     let reaction: VisitorExclaimKind = 'delight';
     let exclaimPopup: string | null = null;
+    if (this.fan === 'animal') {
+      this.excitement = Math.min(100, this.excitement + 6);
+      if (Math.random() < 0.25) exclaimPopup = `${animal.config.icon} 我最愛動物了！`;
+    }
     if (animal.showTimer > 0) {
       reaction = 'awe';
       this.excitement = Math.min(100, this.excitement + 14);

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 
+import { GRID_SIZE } from '../config';
 import { createFacilityMesh as buildFacilityMesh } from '../propFactory';
 import { FacilityKey } from '../types';
 import { buildWorldEnvironment, gridToWorld } from '../worldBuilder';
 
 import type { ParkEngine } from '../ParkEngine';
 import { _vec3A, _vec3B } from './shared';
+
+const _fountainMat = new THREE.Matrix4();
 
 export const sceneSetupMethods = {
   loadSceneEnvironment(this: ParkEngine): void {
@@ -47,6 +50,44 @@ export const sceneSetupMethods = {
         this.scene.add(mesh);
         this.grid[gx][gz] = { type: 'facility', facilityKey: 'waveexhibit', mesh, gx, gz };
         this.wavePools.push(mesh);
+      }
+    }
+  },
+  /** 摩天輪轉動、噴泉噴水 */
+  updateFacilityAnimations(this: ParkEngine, dt: number): void {
+    this.facilityAnimTime += dt;
+    const t = this.facilityAnimTime;
+    for (let gx = 0; gx < GRID_SIZE; gx++) {
+      for (let gz = 0; gz < GRID_SIZE; gz++) {
+        const c = this.grid[gx][gz];
+        if (!c || c.type !== 'facility' || !c.mesh) continue;
+        const ud = c.mesh.userData;
+        const wheel = ud.spinner as THREE.Object3D | undefined;
+        if (wheel) {
+          wheel.rotation.z -= dt * 0.35;
+          for (const cabin of ud.cabins as THREE.Object3D[]) {
+            cabin.rotation.z = -wheel.rotation.z;
+            // 車廂輕輕晃
+            cabin.rotation.z += Math.sin(t * 1.6 + cabin.id) * 0.05;
+          }
+        }
+        const drops = ud.fountainDrops as THREE.InstancedMesh | undefined;
+        if (drops) {
+          const jet = ud.fountainJet as THREE.Mesh;
+          jet.scale.y = 0.85 + Math.sin(t * 3.1) * 0.18;
+          jet.position.y = 1.23 + jet.scale.y * 0.3;
+          let i = 0;
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2 + 0.2;
+            for (let j = 0; j < 7; j++) {
+              const p = (t * 0.75 + j / 7 + k * 0.031) % 1;
+              const r = 0.08 + p * 0.62;
+              _fountainMat.makeTranslation(Math.cos(a) * r, 1.22 + 0.9 * p - 1.84 * p * p, Math.sin(a) * r);
+              drops.setMatrixAt(i++, _fountainMat);
+            }
+          }
+          drops.instanceMatrix.needsUpdate = true;
+        }
       }
     }
   },

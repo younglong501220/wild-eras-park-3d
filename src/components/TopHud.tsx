@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  HelpCircle,
   Clock,
   CloudFog,
   CloudRain,
@@ -32,6 +33,7 @@ interface TopHudProps {
   snapshot: GameSnapshot;
   onOpenManagement: () => void;
   onOpenJournal: () => void;
+  onOpenGuide: () => void;
   onOpenShowcase: () => void;
   onOpenGateSettings: () => void;
   onResetCamera: () => void;
@@ -75,6 +77,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   snapshot,
   onOpenManagement,
   onOpenJournal,
+  onOpenGuide,
   onOpenShowcase,
   onOpenGateSettings,
   onResetCamera,
@@ -426,6 +429,16 @@ export const TopHud: React.FC<TopHudProps> = ({
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span className="hidden md:inline">重置視角</span>
+        </button>
+
+        {/* 說明視窗 */}
+        <button
+          onClick={onOpenGuide}
+          title="遊戲說明：怎麼玩、操作、各種系統"
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <HelpCircle className="w-3.5 h-3.5 text-amber-300" />
+          <span className="hidden md:inline">說明</span>
         </button>
 
         {/* 背景音樂：自動換歌、輪播、固定一首、無音樂、全部靜音、音量 */}

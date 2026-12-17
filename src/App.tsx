@@ -10,6 +10,7 @@ import { AnimalPanel } from './components/AnimalPanel';
 import { BottomDock, ToolOptions } from './components/BottomDock';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
 import { JournalModal } from './components/JournalModal';
+import { GuideModal } from './components/GuideModal';
 import { CapturedPhoto, FirstPersonOverlay } from './components/FirstPersonOverlay';
 import { GateSettingsModal } from './components/GateSettingsModal';
 import { ManagementModal } from './components/ManagementModal';
@@ -31,6 +32,7 @@ import {
 import { ParkEngine } from './game/ParkEngine';
 import { STARTING_PLOTS } from './game/land';
 import { INITIAL_CELEBRATION } from './game/celebration';
+import { INITIAL_VISITOR_MOOD } from './game/visitorMood';
 import { Celebration, GameSnapshot, GridCellSave, ProgressSnapshot, StaffRole, ToolMode } from './game/types';
 
 // 萬獸紀元樂園自己的存檔，和原本的恐龍大亨、動物王國分開
@@ -93,11 +95,14 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
     service: 0,
     waveexhibit: 0,
     arena: 0,
+    ferriswheel: 0,
+    fountain: 0,
   },
   staffCounts: {
     cleaner: 0,
     keeper: 0,
     security: 0,
+    performer: 0,
   },
   cycleTimeLeft: CYCLE_DURATION,
   currentCycleFinance: {
@@ -153,6 +158,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
   biomes: {},
   progress: INITIAL_PROGRESS,
   celebration: INITIAL_CELEBRATION,
+  visitorMood: INITIAL_VISITOR_MOOD,
 };
 
 function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } {
@@ -200,6 +206,7 @@ function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } 
           : BASE_UNLOCKED_SPECIES_IDS,
       cameraMode: 'overview',
       celebration: INITIAL_CELEBRATION,
+      visitorMood: INITIAL_VISITOR_MOOD,
     };
     return { snapshot: merged, hasSaved: true };
   } catch {
@@ -255,6 +262,7 @@ export default function App() {
   const [capturedPhotos, setCapturedPhotos] = useState<CapturedPhoto[]>([]);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [celebration, setCelebration] = useState<(Celebration & { id: number }) | null>(null);
   const celebQueueRef = useRef<(Celebration & { id: number })[]>([]);
   const celebIdRef = useRef(1);
@@ -436,6 +444,7 @@ export default function App() {
           snapshot={snapshot}
           onOpenManagement={() => setMgmtOpen(true)}
           onOpenJournal={() => setJournalOpen(true)}
+          onOpenGuide={() => setGuideOpen(true)}
           onOpenShowcase={() => {
             setInspectedDinoId(null);
             setShowcaseOpen(true);
@@ -526,6 +535,7 @@ export default function App() {
       )}
 
       {/* 園長手冊：等級、成就、日記 */}
+      <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
       <JournalModal
         open={journalOpen}
         snapshot={snapshot}

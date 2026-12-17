@@ -41,6 +41,15 @@ export const economyMethods = {
     const ratio = this.ticketPrice / Math.max(1, fairPrice);
     return -Math.min(28, Math.round((ratio - 1.15) * 28));
   },
+  /** 摩天輪、噴泉和表演員給的滿意度 */
+  getAttractionSatBonus(this: ParkEngine, counts: Record<FacilityKey, number>): number {
+    const performers = this.staff.filter((s) => s.role === 'performer').length;
+    return (
+      (counts.ferriswheel > 0 ? 5 : 0) +
+      Math.min(8, counts.fountain * 4) +
+      Math.min(9, performers * 3)
+    );
+  },
   recalcMetrics(this: ParkEngine): void {
     const counts: Record<FacilityKey, number> = {
       drink: 0,
@@ -54,6 +63,8 @@ export const economyMethods = {
       service: 0,
       waveexhibit: 0,
       arena: 0,
+      ferriswheel: 0,
+      fountain: 0,
     };
     let fenceCount = 0;
     for (let x = 0; x < GRID_SIZE; x++) {
@@ -101,6 +112,7 @@ export const economyMethods = {
               (counts.nursing > 0 ? 4 : 0) +
               (counts.arena > 0 ? 4 : 0) +
               Math.min(8, counts.waveexhibit * 3) +
+              this.getAttractionSatBonus(counts) +
               this.arenaPopularityBonus +
               fenceSatBonus +
               ticketDelta +
@@ -130,7 +142,8 @@ export const economyMethods = {
       (counts.nursing > 0 ? 6 : 0) +
       (counts.service > 0 ? 6 : 0) +
       (counts.arena > 0 ? 5 : 0) +
-      Math.min(10, counts.waveexhibit * 4);
+      Math.min(10, counts.waveexhibit * 4) +
+      this.getAttractionSatBonus(counts);
 
     const weatherSatDelta =
       this.currentWeather === 'sunny' ? 2 : this.currentWeather === 'foggy' ? -2 : -8;
@@ -261,6 +274,8 @@ export const economyMethods = {
       service: 0,
       waveexhibit: 0,
       arena: 0,
+      ferriswheel: 0,
+      fountain: 0,
     };
     let fenceCount = 0;
     for (let x = 0; x < GRID_SIZE; x++) {
@@ -276,6 +291,7 @@ export const economyMethods = {
       cleaner: this.staff.filter((s) => s.role === 'cleaner').length,
       keeper: this.staff.filter((s) => s.role === 'keeper').length,
       security: this.staff.filter((s) => s.role === 'security').length,
+      performer: this.staff.filter((s) => s.role === 'performer').length,
     };
 
     const snap: GameSnapshot = {
@@ -345,6 +361,7 @@ export const economyMethods = {
       biomes: this.getBiomeRecord(),
       progress: this.getProgressSnapshot(),
       celebration: this.getCelebrationSnapshot(),
+      visitorMood: this.getVisitorMoodSnapshot(),
     };
 
     this.callbacks.onSnapshot(snap);

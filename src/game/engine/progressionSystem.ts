@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DINO_SPECIES, GRID_SIZE, HALF_WORLD } from '../config';
 import { gridToWorld } from '../worldBuilder';
 import { zoneOf } from '../land';
-import { AnimalKind, BIOME_CONFIGS, BiomeKey } from '../animals/animalSpecies';
+import { ANIMAL_SPECIES, AnimalKind, BIOME_CONFIGS, BiomeKey } from '../animals/animalSpecies';
 import {
   ACHIEVEMENTS,
   ANIMAL_BREED_SECONDS,
@@ -279,16 +279,56 @@ export const progressionSystemMethods = {
     return SEASONS[this.season].satDelta;
   },
   /** 季節對動物心情的影響 */
-  getSeasonAnimalMood(this: ParkEngine, kind: AnimalKind): number {
-    if (this.season === 'winter') {
-      if (COLD_LOVERS.includes(kind)) return 8;
-      if (COLD_HATERS.includes(kind)) return -10;
-    } else if (this.season === 'summer') {
-      if (kind === 'penguin' || kind === 'polar_bear') return -6;
-    } else if (this.season === 'spring') {
-      return 3;
+  /** 季節加天氣對動物心情的影響，和給玩家看的說明 */
+  getClimateAnimalMood(this: ParkEngine, kind: AnimalKind): { delta: number; note: string } {
+    const season = this.getSeasonAnimalMood(kind);
+    const weather = this.getWeatherAnimalMood(kind);
+    const half = this.unlockedTechs.has('animal_vet_clinic');
+    const soften = (n: number) => (half && n < 0 ? Math.round(n / 2) : n);
+    const delta = soften(season.delta) + soften(weather.delta);
+    const notes = [season.note, weather.note].filter(Boolean);
+    if (half && (season.delta < 0 || weather.delta < 0)) notes.push('動物醫院幫忙照顧，影響減半');
+    return { delta, note: notes.join('；') };
+  },
+
+  /** 天氣對動物心情的影響：下雨時愛水的開心、怕濕的不開心；下雪時怕冷的不開心 */
+  getWeatherAnimalMood(this: ParkEngine, kind: AnimalKind): { delta: number; note: string } {
+    const cfg = ANIMAL_SPECIES[kind];
+    const likesWater = cfg.favoriteBiomes.includes('water');
+    const likesIce = cfg.favoriteBiomes.includes('ice');
+    const dryLand = cfg.favoriteBiomes.includes('savanna') && !likesWater;
+    if (this.currentWeather === 'rainy') {
+      if (this.season === 'winter') {
+        if (COLD_LOVERS.includes(kind) || likesIce) return { delta: 8, note: '下雪了，牠玩得很開心' };
+        if (COLD_HATERS.includes(kind)) return { delta: -8, note: '下雪太冷，牠縮成一團' };
+        return { delta: -2, note: '下雪有點冷' };
+      }
+      if (likesWater) return { delta: 6, note: '下雨了，牠很喜歡玩水' };
+      if (dryLand) return { delta: -7, note: '牠討厭下雨淋濕' };
+      return { delta: -3, note: '下雨有點悶' };
     }
-    return 0;
+    if (this.currentWeather === 'foggy') {
+      if (likesIce) return { delta: 2, note: '涼涼的霧天，牠覺得舒服' };
+      return { delta: -1, note: '' };
+    }
+    // 晴天：夏天中午怕熱的動物會不舒服
+    if (this.season === 'summer' && (this.getDayPhase(this.dayProgress) === 'afternoon' || this.getDayPhase(this.dayProgress) === 'morning')) {
+      if (likesIce) return { delta: -6, note: '大熱天，牠熱得想泡冰水' };
+      if (dryLand) return { delta: 3, note: '晴朗的熱天，牠最喜歡曬太陽' };
+    }
+    return { delta: 0, note: '' };
+  },
+
+  getSeasonAnimalMood(this: ParkEngine, kind: AnimalKind): { delta: number; note: string } {
+    if (this.season === 'winter') {
+      if (COLD_LOVERS.includes(kind)) return { delta: 8, note: '冬天是牠最愛的季節' };
+      if (COLD_HATERS.includes(kind)) return { delta: -10, note: '牠怕冷，冬天不太開心' };
+    } else if (this.season === 'summer') {
+      if (kind === 'penguin' || kind === 'polar_bear') return { delta: -6, note: '夏天太熱，牠不太舒服' };
+    } else if (this.season === 'spring') {
+      return { delta: 3, note: '春天暖和，牠心情好' };
+    }
+    return { delta: 0, note: '' };
   },
 
   // ---------------------------------------------------------------------------
@@ -329,7 +369,7 @@ export const progressionSystemMethods = {
       if (hint) {
         timer = Math.max(0, timer - step * 0.5);
       } else {
-        timer += step * mult;
+        timer += step * mult * (this.unlockedTechs.has('animal_vet_clinic') ? 1.4 : 1);
         if (timer > ANIMAL_BREED_SECONDS * 0.5 && Math.random() < 0.2) {
           this.spawnPopup(female!.mesh.position, '💕', 'shop');
         }
@@ -394,7 +434,10 @@ export const progressionSystemMethods = {
       if (a.mesh.scale.x !== 1) a.mesh.scale.setScalar(1);
       return;
     }
-    const rate = (100 / ANIMAL_GROW_SECONDS) * (a.hunger > 50 ? 1.2 : 0.7);
+    const rate =
+      (100 / ANIMAL_GROW_SECONDS) *
+      (a.hunger > 50 ? 1.2 : 0.7) *
+      (this.unlockedTechs.has('animal_vet_clinic') ? 1.4 : 1);
     a.growth = Math.min(100, a.growth + dt * rate);
     this.applyAnimalGrowthScale(a);
     if (a.growth >= 100) {

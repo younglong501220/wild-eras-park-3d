@@ -413,7 +413,7 @@ export const animalSystemMethods = {
     this.money -= cost;
     this.currentFinance.feedCost += cost;
     animal.hunger = 100;
-    animal.happiness = Math.min(100, animal.happiness + 8);
+    animal.happiness = Math.min(100, animal.happiness + (this.unlockedTechs.has('animal_premium_feed') ? 14 : 8));
     if (animal.growth < 100) animal.growth = Math.min(99, animal.growth + 8);
     animal.eatTimer = 2.6;
     animal.isMoving = false;
@@ -442,7 +442,8 @@ export const animalSystemMethods = {
     }
     this.showsPerformed++;
     animal.showTimer = 4;
-    animal.showCooldown = ANIMAL_SHOW_COOLDOWN;
+    const trained = this.unlockedTechs.has('animal_show_training');
+    animal.showCooldown = trained ? Math.round((ANIMAL_SHOW_COOLDOWN * 2) / 3) : ANIMAL_SHOW_COOLDOWN;
     animal.isMoving = false;
     animal.happiness = Math.min(100, animal.happiness + 5);
     animal.hunger = Math.max(0, animal.hunger - 8);
@@ -461,7 +462,7 @@ export const animalSystemMethods = {
       }
     }
     const base = Math.round(animal.config.income * 0.6 * moodFactor);
-    const total = Math.round((base + tips) * (this.parkLevel >= 4 ? 1.2 : 1));
+    const total = Math.round((base + tips) * (this.parkLevel >= 4 ? 1.2 : 1) * (trained ? 1.5 : 1));
     this.money += total;
     this.currentFinance.ticketRevenue += total;
     this.recordRevenue(total);
@@ -492,7 +493,12 @@ export const animalSystemMethods = {
   // 每幀更新
   // ---------------------------------------------------------------------------
   updateAnimals(this: ParkEngine, dt: number): void {
-    const hungerRate = this.unlockedTechs.has('staff_keeper_boost') ? 0.26 : 0.34;
+    const hungerRate =
+      (this.unlockedTechs.has('staff_keeper_boost') ? 0.26 : 0.34) *
+      (this.unlockedTechs.has('animal_premium_feed') ? 0.7 : 1);
+    const enrichment = this.unlockedTechs.has('animal_enrichment') ? 8 : 0;
+    // 季節和天氣的影響每種動物算一次就好
+    const climateCache = new Map<string, number>();
     for (const a of this.animals) {
       a.animPhase += dt * (a.isMoving ? a.config.speed * 6 : 2.4);
       a.hunger = Math.max(0, a.hunger - dt * hungerRate);
@@ -503,7 +509,12 @@ export const animalSystemMethods = {
       let target = 30 + a.habitatScore * 0.45;
       target += a.mesh.userData.crowded ? -15 : 10;
       if (a.mesh.userData.fenced) target += 5;
-      target += this.getSeasonAnimalMood(a.kind);
+      let climate = climateCache.get(a.kind);
+      if (climate === undefined) {
+        climate = this.getClimateAnimalMood(a.kind).delta;
+        climateCache.set(a.kind, climate);
+      }
+      target += climate + enrichment;
       if (a.hunger > 60) target += 10;
       else if (a.hunger < 25) target -= 25;
       target = THREE.MathUtils.clamp(target, 5, 100);
@@ -813,6 +824,8 @@ export const animalSystemMethods = {
       growth: Math.round(a.growth),
       breedProgress: (a.mesh.userData.breedProgress as number | undefined) ?? 0,
       breedHint: (a.mesh.userData.breedHint as string | undefined) ?? '',
+      climateDelta: this.getClimateAnimalMood(a.kind).delta,
+      climateNote: this.getClimateAnimalMood(a.kind).note,
     }));
   },
   getBiomeRecord(this: ParkEngine): Record<string, BiomeKey> {

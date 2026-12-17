@@ -766,6 +766,23 @@ export class ParkSoundEffects {
           { offset: 0.065, freq: 1046.5, dur: 0.17, peak: 0.06, wave: 'sine' },
         ];
         break;
+      case 'ferriswheel':
+        // 摩天輪：慢慢往上爬的四個音
+        sequence = [
+          { offset: 0, freq: 523.25, dur: 0.16, peak: 0.045, wave: 'sine' },
+          { offset: 0.14, freq: 659.25, dur: 0.16, peak: 0.05, wave: 'sine' },
+          { offset: 0.28, freq: 783.99, dur: 0.16, peak: 0.055, wave: 'sine' },
+          { offset: 0.42, freq: 1046.5, dur: 0.3, peak: 0.06, wave: 'triangle' },
+        ];
+        break;
+      case 'fountain':
+        // 噴泉：輕輕的水滴聲
+        sequence = [
+          { offset: 0, freq: 1318.51, dur: 0.07, peak: 0.035, wave: 'sine' },
+          { offset: 0.06, freq: 1760, dur: 0.07, peak: 0.03, wave: 'sine' },
+          { offset: 0.12, freq: 1567.98, dur: 0.12, peak: 0.03, wave: 'sine' },
+        ];
+        break;
       case 'waveexhibit':
         // 水波展區：清澈水韻共鳴和弦
         sequence = [

@@ -56,6 +56,9 @@ export class ParkEngine {
   gateSignage!: GateSignageHandle;
   wavePools: THREE.Group[] = [];
   waveTime = 0;
+  facilityAnimTime = 0;
+  /** 表演員累計收到的打賞 */
+  performerTips = 0;
   hoverIndicator: THREE.Mesh;
   raycaster = new THREE.Raycaster();
   dinoGltfLoader = new GLTFLoader();
@@ -556,6 +559,7 @@ export class ParkEngine {
       this.updateDayNight(dt);
       this.updateWeather(dt);
       this.updateWaterWaves(dt);
+      this.updateFacilityAnimations(dt);
       this.updateDinosaurs(dt);
       this.updateAnimals(dt);
       this.updateProgression(dt);

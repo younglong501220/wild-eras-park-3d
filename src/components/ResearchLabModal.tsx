@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, CheckCircle2, Dna, FlaskConical, Lock, ShieldCheck, Users, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Dna, FlaskConical, Lock, PawPrint, ShieldCheck, Users, X } from 'lucide-react';
 import { DINO_SPECIES, TECH_TREE } from '../game/config';
 import { GameSnapshot, TechBranch, TechId, TechNodeConfig } from '../game/types';
 
@@ -33,6 +33,12 @@ const BRANCH_META: Record<
     icon: Users,
     accent: 'text-amber-300',
   },
+  animals: {
+    title: '動物照顧與表演',
+    subtitle: '研究飼料、玩具、表演訓練和動物醫院，讓動物區的動物更開心',
+    icon: PawPrint,
+    accent: 'text-pink-300',
+  },
 };
 
 export const ResearchLabModal: React.FC<ResearchLabModalProps> = ({
@@ -45,7 +51,7 @@ export const ResearchLabModal: React.FC<ResearchLabModalProps> = ({
   if (!open) return null;
 
   const unlockedSet = new Set(snapshot.unlockedTechs);
-  const branches: TechBranch[] = ['species', 'fence', 'operations'];
+  const branches: TechBranch[] = ['species', 'animals', 'fence', 'operations'];
 
   const renderNodeCard = (node: TechNodeConfig) => {
     const isUnlocked = unlockedSet.has(node.id);
@@ -232,7 +238,7 @@ export const ResearchLabModal: React.FC<ResearchLabModalProps> = ({
             </div>
           </div>
 
-          {/* 3 Tech Tree Branches */}
+          {/* 研究樹的四個分支 */}
           {branches.map((branch) => {
             const meta = BRANCH_META[branch];
             const Icon = meta.icon;
@@ -250,7 +256,7 @@ export const ResearchLabModal: React.FC<ResearchLabModalProps> = ({
                   <span className="text-[11px] text-slate-400">{meta.subtitle}</span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {nodes.map((node) => renderNodeCard(node))}
                 </div>
               </section>

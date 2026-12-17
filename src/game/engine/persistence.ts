@@ -329,21 +329,10 @@ export const persistenceMethods = {
 
     // Restore hired staff counts
     if (saved?.staffCounts) {
-      const roles: StaffRole[] = ['cleaner', 'keeper', 'security'];
+      const roles: StaffRole[] = ['cleaner', 'keeper', 'security', 'performer'];
       for (const role of roles) {
         const count = Math.max(0, Math.min(20, Math.round(saved.staffCounts[role] || 0)));
-        const staffSpeed =
-          role === 'cleaner'
-            ? this.unlockedTechs.has('staff_cleaner_boost')
-              ? 4.3
-              : 2.8
-            : role === 'keeper'
-              ? this.unlockedTechs.has('staff_keeper_boost')
-                ? 4.0
-                : 2.6
-              : this.unlockedTechs.has('staff_security_boost')
-                ? 3.5
-                : 2.5;
+        const staffSpeed = this.getStaffSpeed(role);
         for (let i = 0; i < count; i++) {
           const mesh = createStaffMesh(role);
           const entry = ENTRANCE_CELLS[0];

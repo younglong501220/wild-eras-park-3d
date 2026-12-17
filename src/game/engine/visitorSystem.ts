@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 import { ENTRANCE_CELLS, FACILITY_CONFIGS, GRID_SIZE, HALF_WORLD, MAX_VISITORS, VISITOR_SPAWN_INTERVAL } from '../config';
 import { createLitterMesh, createVisitorMesh } from '../propFactory';
-import { FacilityKey } from '../types';
+import { FacilityKey, VisitorMoodSnapshot } from '../types';
+import { INITIAL_VISITOR_MOOD } from '../visitorMood';
 import { gridToWorld, isEntranceCell, worldToGrid } from '../worldBuilder';
 import { VisitorExclaimKind } from '../soundEffects';
 import { Visitor } from '../Visitor';
@@ -44,7 +45,8 @@ export const visitorSystemMethods = {
         if (
           event.facilityKey === 'nursing' ||
           event.facilityKey === 'service' ||
-          event.facilityKey === 'water'
+          event.facilityKey === 'water' ||
+          event.facilityKey === 'fountain'
         ) {
           this.soundEffects.playShopInteraction(
             event.facilityKey,
@@ -154,20 +156,27 @@ export const visitorSystemMethods = {
     const facilities = this.getBuiltFacilities();
     if (facilities.length > 0 && v.viewsLeft > 0) {
       let desiredKeys: FacilityKey[] = [];
-      if (v.fatigue > 62) desiredKeys = ['nursing'];
+      const hasFountain = facilities.some((f) => f.key === 'fountain');
+      if (v.fatigue > 62) desiredKeys = hasFountain && v.fatigue < 80 ? ['fountain', 'nursing'] : ['nursing', 'fountain'];
       else if (v.toilet > 60) desiredKeys = ['restroom'];
-      else if (v.thirst > 58) desiredKeys = ['drink', 'water'];
-      else if (v.hunger > 58) desiredKeys = ['hotdog', 'icecream'];
+      else if (v.thirst > 58) desiredKeys = Math.random() < 0.5 ? ['drink', 'water'] : ['water', 'drink'];
+      else if (v.hunger > 58) desiredKeys = Math.random() < 0.5 ? ['hotdog', 'icecream'] : ['icecream', 'hotdog'];
       else if (!v.guided && facilities.some((f) => f.key === 'service') && Math.random() < 0.5) {
         desiredKeys = ['service'];
       } else if (v.desireGift && v.viewsLeft === 1) {
         desiredKeys = ['gift'];
+      } else if (!v.rodeWheel && facilities.some((f) => f.key === 'ferriswheel') && Math.random() < 0.3) {
+        desiredKeys = ['ferriswheel'];
+      } else if (hasFountain && v.fatigue > 40 && Math.random() < 0.3) {
+        desiredKeys = ['fountain'];
       } else if (facilities.some((f) => f.key === 'waveexhibit') && Math.random() < 0.25) {
         desiredKeys = ['waveexhibit'];
       }
 
       if (desiredKeys.length > 0) {
-        const candidates = facilities.filter((f) => desiredKeys.includes(f.key));
+        // 依喜好順序找：前面的設施有蓋就先去那裡
+        const firstKey = desiredKeys.find((k) => facilities.some((f) => f.key === k));
+        const candidates = facilities.filter((f) => f.key === firstKey);
         if (candidates.length > 0) {
           const targetF = candidates[Math.floor(Math.random() * candidates.length)];
           const path = this.findPathBFS(
@@ -185,6 +194,9 @@ export const visitorSystemMethods = {
       }
     }
 
+    // 心情太差的遊客會提早回家
+    if ((v.excitement ?? 50) < 25 && v.viewsLeft > 1) v.viewsLeft = 1;
+
     // 2. 若沒有恐龍和動物（且也不去水波展區）或已逛完，離開公園
     if ((this.dinosaurs.length === 0 && this.animals.length === 0) || v.viewsLeft <= 0) {
       v.state = 'leaving';
@@ -197,9 +209,15 @@ export const visitorSystemMethods = {
       return;
     }
 
-    // 3. 從恐龍和動物裡隨機挑一隻去觀賞
+    // 3. 從恐龍和動物裡挑一隻去觀賞：動物迷多半去看動物，恐龍迷多半去看恐龍
     const total = this.dinosaurs.length + this.animals.length;
-    const pick = Math.floor(Math.random() * total);
+    let pick = Math.floor(Math.random() * total);
+    if (v.fan !== 'both' && this.dinosaurs.length > 0 && this.animals.length > 0 && Math.random() < 0.75) {
+      pick =
+        v.fan === 'dino'
+          ? Math.floor(Math.random() * this.dinosaurs.length)
+          : this.dinosaurs.length + Math.floor(Math.random() * this.animals.length);
+    }
     let goalGx: number;
     let goalGz: number;
     if (pick < this.dinosaurs.length) {
@@ -228,6 +246,46 @@ export const visitorSystemMethods = {
       v.state = 'leaving';
       v.path = [new THREE.Vector3(0, 0, HALF_WORLD + 1.6)];
     }
+  },
+  /** 遊客心情和喜好統計，給管理畫面看 */
+  getVisitorMoodSnapshot(this: ParkEngine): VisitorMoodSnapshot {
+    const mood: VisitorMoodSnapshot = { ...INITIAL_VISITOR_MOOD };
+    let thirsty = 0;
+    let hungry = 0;
+    let toilet = 0;
+    let tired = 0;
+    for (const v of this.visitors) {
+      const e = v.excitement ?? 50;
+      if (e >= 70) mood.happy++;
+      else if (e >= 45) mood.ok++;
+      else mood.unhappy++;
+      if (v.fan === 'animal') mood.animalFans++;
+      else if (v.fan === 'dino') mood.dinoFans++;
+      else mood.bothFans++;
+      if (v.thirst > 80) thirsty++;
+      if (v.hunger > 80) hungry++;
+      if (v.toilet > 80) toilet++;
+      if (v.fatigue > 75) tired++;
+    }
+    const n = this.visitors.length;
+    const counts = this.getBuiltFacilities().reduce<Record<string, number>>((acc, f) => {
+      acc[f.key] = (acc[f.key] ?? 0) + 1;
+      return acc;
+    }, {});
+    const need = Math.max(2, Math.ceil(n * 0.25));
+    if (n === 0) mood.topThought = '';
+    else if (this.getTicketFeedback(this.getFairTicketPrice()) === 'expensive') mood.topThought = '💸 門票太貴了';
+    else if (this.litter.length >= 6) mood.topThought = '🗑️ 地上好多垃圾';
+    else if (toilet >= need && !counts.restroom) mood.topThought = '🚻 找不到廁所';
+    else if (thirsty >= need && !counts.drink && !counts.water) mood.topThought = '🥤 好渴，想買飲料';
+    else if (hungry >= need && !counts.hotdog && !counts.icecream) mood.topThought = '🌭 肚子好餓，想吃東西';
+    else if (tired >= need && !counts.fountain && !counts.nursing) mood.topThought = '😮‍💨 走好累，想坐下來休息';
+    else if (mood.animalFans > 0 && this.animals.length === 0) mood.topThought = '🐼 想看動物，可是還沒有';
+    else if (mood.dinoFans > 0 && this.dinosaurs.length === 0) mood.topThought = '🦖 想看恐龍，可是還沒有';
+    else if (this.currentWeather === 'rainy') mood.topThought = this.season === 'winter' ? '❄️ 好冷喔' : '☔ 下雨了，想找地方躲雨';
+    else if (mood.happy >= mood.unhappy + mood.ok) mood.topThought = '😄 玩得好開心！';
+    else mood.topThought = '🙂 還不錯';
+    return mood;
   },
   maybeDropLitter(this: ParkEngine, gx: number, gz: number): void {
     if (isEntranceCell(gx, gz)) return;
