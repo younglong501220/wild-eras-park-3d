@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Egg,
   HelpCircle,
   Menu,
@@ -80,6 +82,8 @@ const WEATHER_MODES: { mode: WeatherMode; label: string }[] = [
   { mode: 'foggy', label: '大霧' },
 ];
 
+const HUD_KEY = 'wild-eras-park-3d:hud';
+
 export const TopHud: React.FC<TopHudProps> = ({
   snapshot,
   onOpenManagement,
@@ -102,6 +106,29 @@ export const TopHud: React.FC<TopHudProps> = ({
   const layout = useLayoutKind();
   const compact = layout !== 'wide';
   const [menuOpen, setMenuOpen] = useState(false);
+  // 電腦：按鈕列可以收合，收合後只剩一行（記住你的選擇）
+  const [wideOpen, setWideOpen] = useState(() => {
+    try {
+      return localStorage.getItem(HUD_KEY) !== 'closed';
+    } catch {
+      return true;
+    }
+  });
+  const toggleWide = () => {
+    setWideOpen((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem(HUD_KEY, next ? 'open' : 'closed');
+      } catch {
+        /* 無法存檔時照樣切換 */
+      }
+      if (!next) {
+        setTimeMenuOpen(false);
+        setWeatherMenuOpen(false);
+      }
+      return next;
+    });
+  };
   const [weatherMenuOpen, setWeatherMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const weatherMenuRef = useRef<HTMLDivElement | null>(null);
@@ -162,8 +189,8 @@ export const TopHud: React.FC<TopHudProps> = ({
 
   return (
     <header
-      className={`fixed left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl ${
-        compact ? 'top-1.5 gap-x-3 gap-y-1.5 px-2.5 py-1.5 w-[calc(100vw-12px)]' : 'top-3 gap-x-4 gap-y-2 px-5 py-2.5 max-w-[97vw]'
+      className={`fixed inset-x-0 mx-auto z-30 flex flex-wrap items-center justify-center rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl ${
+        compact ? 'top-1.5 gap-x-3 gap-y-1.5 px-2.5 py-1.5 w-[calc(100vw-12px)]' : 'top-2 gap-x-4 gap-y-1.5 px-4 py-1.5 w-fit max-w-[97vw]'
       }`}
     >
       {/* Brand (Gate Name & Ticket Price) */}
@@ -267,12 +294,29 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
       </div>
 
+      {/* 電腦：收合／展開按鈕列 */}
+      {!compact && (
+        <button
+          onClick={toggleWide}
+          aria-expanded={wideOpen}
+          title={wideOpen ? '收合按鈕列，讓畫面大一點' : '展開按鈕列'}
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+            wideOpen
+              ? 'bg-white/10 hover:bg-white/20 border-white/25 text-slate-100'
+              : 'bg-amber-500/25 hover:bg-amber-500/40 border-amber-300/60 text-amber-100'
+          }`}
+        >
+          {wideOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          <span>{wideOpen ? '收合' : '展開選單'}</span>
+        </button>
+      )}
+
       {/* Actions */}
       <div
         className={
           compact
             ? `${menuOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center justify-center gap-1.5 pt-1.5 border-t border-white/10 max-h-[calc(100dvh-6rem)] overflow-y-auto`
-            : 'flex flex-wrap items-center justify-center gap-2 pl-3 border-l border-white/15'
+            : `${wideOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center justify-center gap-2 pt-1.5 border-t border-white/10`
         }
       >
         {/* 園長手冊：等級、季節、成就 */}
