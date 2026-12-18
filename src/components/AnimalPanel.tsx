@@ -2,6 +2,7 @@ import React from 'react';
 import { Coins, HandCoins, Sparkles, Utensils, X } from 'lucide-react';
 import { ANIMAL_SPECIES, BIOME_CONFIGS } from '../game/animals/animalSpecies';
 import { GameSnapshot } from '../game/types';
+import { useLayoutKind } from '../hooks/useCompactLayout';
 
 interface AnimalPanelProps {
   animalId: number | null;
@@ -39,6 +40,8 @@ export const AnimalPanel: React.FC<AnimalPanelProps> = ({
   onPerform,
   onSell,
 }) => {
+  // 手機直放：從下面滑出來蓋住建設選單；橫放：放右邊；電腦：左上
+  const layout = useLayoutKind();
   if (animalId === null) return null;
   const animal = snapshot.animals.find((a) => a.id === animalId);
   if (!animal) return null;
@@ -49,7 +52,15 @@ export const AnimalPanel: React.FC<AnimalPanelProps> = ({
   const canShow = !isBaby && animal.showCooldown <= 0 && animal.hunger >= 30;
 
   return (
-    <div className="fixed top-32 left-3 z-30 w-[min(330px,92vw)] rounded-2xl bg-slate-950/92 border border-white/15 shadow-2xl p-3 text-slate-100">
+    <div
+      className={`fixed z-40 rounded-2xl bg-slate-950/95 border border-white/15 shadow-2xl p-3 text-slate-100 overflow-y-auto custom-scroll ${
+        layout === 'portrait'
+          ? 'left-2 right-2 bottom-2 max-h-[62dvh]'
+          : layout === 'landscape'
+            ? 'right-2 top-[3.2rem] bottom-2 w-[min(330px,46vw)]'
+            : 'top-36 left-3 w-[min(330px,92vw)] max-h-[calc(100dvh-10rem)]'
+      }`}
+    >
       <div className="flex items-start gap-2.5">
         <div className="text-3xl leading-none" aria-hidden>
           {cfg.icon}

@@ -17,6 +17,7 @@ export const sceneSetupMethods = {
       : this.renderer.capabilities.getMaxAnisotropy();
     const world = buildWorldEnvironment(this.scene, maxAnisotropy);
     this.grassTileMeshes = world.grassTileMeshes;
+    this.gridHelper = world.gridHelper;
     this.oceanMesh = world.oceanMesh;
     this.gateSignage = world.gateSignage;
     this.gateSignage.updateSignage(this.parkName, this.ticketPrice);

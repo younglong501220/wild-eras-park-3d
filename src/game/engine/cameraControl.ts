@@ -25,6 +25,7 @@ export const cameraControlMethods = {
       this.controls.enabled = false;
       this.hoverIndicator.visible = false;
       this.cameraMode = 'first_person';
+      if (this.gridHelper) this.gridHelper.visible = false;
       this.camera.position.set(0, 1.65, HALF_WORLD - 2.5); // 主街靠大門處
       this.fpYaw = 0;
       this.fpPitch = -0.04;
@@ -34,6 +35,7 @@ export const cameraControlMethods = {
       this.startPlayerVisit();
     } else {
       this.cameraMode = 'overview';
+      if (this.gridHelper) this.gridHelper.visible = true;
       this.fpKeys.clear();
       this.fpDragging = false;
       this.camera.position.copy(this.savedOverviewCamPos);
@@ -46,6 +48,12 @@ export const cameraControlMethods = {
   },
   toggleCameraMode(this: ParkEngine): void {
     this.setCameraMode(this.cameraMode === 'overview' ? 'first_person' : 'overview');
+  },
+  /** 手機上按住方向鍵：當成按住 W、A、S、D。 */
+  setFirstPersonHold(this: ParkEngine, key: 'w' | 'a' | 's' | 'd', on: boolean): void {
+    if (this.cameraMode !== 'first_person') return;
+    if (on) this.fpKeys.add(key);
+    else this.fpKeys.delete(key);
   },
   moveFirstPersonStep(this: ParkEngine, forward: number, strafe: number): void {
     if (this.cameraMode !== 'first_person') return;

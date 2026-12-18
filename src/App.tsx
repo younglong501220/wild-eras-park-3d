@@ -19,6 +19,7 @@ import { ResearchLabModal } from './components/ResearchLabModal';
 import { ShowcaseModal } from './components/ShowcaseModal';
 import { TopHud } from './components/TopHud';
 import { CelebrationButton } from './components/CelebrationButton';
+import { useLayoutKind } from './hooks/useCompactLayout';
 import {
   BASE_UNLOCKED_SPECIES_IDS,
   CYCLE_DURATION,
@@ -157,6 +158,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
   ticketFeedback: 'fair',
   soundMuted: false,
   soundVolume: DEFAULT_SOUND_VOLUME,
+  quality: { mode: 'auto', level: 'high' },
   weatherMode: 'auto',
   currentWeather: 'sunny',
   weatherTimeLeft: DEFAULT_WEATHER_STAGE_SECONDS,
@@ -268,6 +270,8 @@ export default function App() {
 
   const [snapshot, setSnapshot] = useState<GameSnapshot>(() => initialLoadRef.current!.snapshot);
   const [floatingItems, setFloatingItems] = useState<FloatingItem[]>([]);
+  // 手機直放、橫放時，幾個浮在畫面上的東西要換位置
+  const layoutKind = useLayoutKind();
   const [toast, setToast] = useState<ToastState | null>(null);
   const [mgmtOpen, setMgmtOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
@@ -482,6 +486,7 @@ export default function App() {
           onSetTimeMode={(mode) => engineRef.current?.setTimeMode(mode)}
           onSetDayCycleDuration={(sec) => engineRef.current?.setDayCycleDuration(sec)}
           onSetWeatherMode={(mode) => engineRef.current?.setWeatherMode(mode)}
+          onSetQuality={(mode) => engineRef.current?.setQualityMode(mode)}
         />
       ) : (
         <FirstPersonOverlay
@@ -509,6 +514,7 @@ export default function App() {
             }
           }}
           onMoveStep={(fwd, strafe) => engineRef.current?.moveFirstPersonStep(fwd, strafe)}
+          onMoveHold={(key, on) => engineRef.current?.setFirstPersonHold(key, on)}
           onInteract={() => engineRef.current?.playerInteract()}
           onDeletePhoto={(id) =>
             setCapturedPhotos((prev) => prev.filter((p) => p.id !== id))
@@ -540,7 +546,7 @@ export default function App() {
 
       {/* 第一人稱漫步時也能放煙火、氣球 */}
       {snapshot.cameraMode === 'first_person' && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+        <div className={`fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none ${layoutKind === 'wide' ? 'top-24' : 'top-[3.4rem]'}`}>
           <CelebrationButton
             celebration={snapshot.celebration}
             money={snapshot.money}

@@ -345,6 +345,7 @@ export const economyMethods = {
       ticketFeedback: this.getTicketFeedback(this.getFairTicketPrice()),
       soundMuted: this.soundEffects.isMuted(),
       soundVolume: Math.round(this.soundEffects.getVolume() * 100),
+      quality: { mode: this.quality.mode, level: this.quality.level },
       weatherMode: this.weatherMode,
       currentWeather: this.currentWeather,
       weatherTimeLeft: Math.max(0, Math.ceil(this.weatherTimer)),

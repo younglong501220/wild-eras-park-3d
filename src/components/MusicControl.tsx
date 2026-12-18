@@ -5,12 +5,14 @@ import { backgroundMusic, MODE_ORDER, MUSIC_MODES, MUSIC_TRACKS } from '../game/
 interface MusicControlProps {
   /** 音效是不是關著（全部靜音要一起看） */
   soundMuted: boolean;
+  /** 手機版面：選單貼著上方面板左右兩邊展開 */
+  compact?: boolean;
   /** 全部靜音：音樂和音效一起開或關 */
   onSetAllMuted: (muted: boolean) => void;
 }
 
 /** 頂部列的背景音樂選單：自動換歌、輪播、固定一首、無音樂、全部靜音、音量 */
-export const MusicControl: React.FC<MusicControlProps> = ({ soundMuted, onSetAllMuted }) => {
+export const MusicControl: React.FC<MusicControlProps> = ({ soundMuted, onSetAllMuted, compact }) => {
   const state = useSyncExternalStore(backgroundMusic.subscribe, backgroundMusic.getState);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
@@ -33,7 +35,7 @@ export const MusicControl: React.FC<MusicControlProps> = ({ soundMuted, onSetAll
   const buttonLabel = allMuted ? '靜音' : state.mode === 'off' ? '無音樂' : MUSIC_TRACKS[state.track].label;
 
   return (
-    <div className="sm:relative shrink-0" ref={ref}>
+    <div className={`shrink-0 ${compact ? '' : 'relative'}`} ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -56,7 +58,7 @@ export const MusicControl: React.FC<MusicControlProps> = ({ soundMuted, onSetAll
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-64 max-sm:left-2 max-sm:right-2 max-sm:w-auto max-h-[calc(100dvh-7rem)] overflow-y-auto custom-scroll rounded-xl bg-slate-950 border border-white/20 shadow-2xl p-3 z-50 flex flex-col gap-2">
+        <div className={`absolute top-full mt-2 ${compact ? 'left-2 right-2' : 'right-0 w-64'} max-h-[calc(100dvh-7rem)] overflow-y-auto custom-scroll rounded-xl bg-slate-950 border border-white/20 shadow-2xl p-3 z-50 flex flex-col gap-2`}>
           <div className="text-xs font-extrabold text-white">背景音樂</div>
           <div className="flex flex-col gap-1">
             {MODE_ORDER.map((mode) => {

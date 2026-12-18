@@ -55,6 +55,15 @@ export class WeatherSystem {
   private fogStrength = 0;
   private sunnyStrength = 1;
 
+  /** 畫質低時少畫一點雨、霧和光點（0.2～1）。 */
+  setDensity(factor: number): void {
+    const f = Math.max(0.2, Math.min(1, factor));
+    this.rainPoints.geometry.setDrawRange(0, Math.floor(this.rainCount * f));
+    this.splashPoints.geometry.setDrawRange(0, Math.floor(this.splashCount * f));
+    this.fogPoints.geometry.setDrawRange(0, Math.floor(this.fogCount * f));
+    this.sunMotePoints.geometry.setDrawRange(0, Math.floor(this.sunMoteCount * f));
+  }
+
   constructor(scene: THREE.Scene, isSoftwareGl: boolean) {
     if (isSoftwareGl) {
       this.rainCount = 450;

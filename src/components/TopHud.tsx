@@ -4,6 +4,8 @@ import {
   BookOpen,
   Egg,
   HelpCircle,
+  Menu,
+  X,
   Clock,
   CloudFog,
   CloudRain,
@@ -25,8 +27,10 @@ import {
   MAX_DAY_CYCLE_SECONDS,
   MIN_DAY_CYCLE_SECONDS,
 } from '../game/config';
-import { DayPhase, GameSnapshot, TimeMode, WeatherMode, WeatherType } from '../game/types';
+import { DayPhase, GameSnapshot, QualityMode, TimeMode, WeatherMode, WeatherType } from '../game/types';
 import { MusicControl } from './MusicControl';
+import { QualityControl } from './QualityControl';
+import { useLayoutKind } from '../hooks/useCompactLayout';
 import { backgroundMusic } from '../game/backgroundMusic';
 import { PARK_LEVELS, SEASONS } from '../game/progression';
 
@@ -45,6 +49,7 @@ interface TopHudProps {
   onSetTimeMode: (mode: TimeMode) => void;
   onSetDayCycleDuration: (seconds: number) => void;
   onSetWeatherMode: (mode: WeatherMode) => void;
+  onSetQuality: (mode: QualityMode) => void;
 }
 
 const PHASE_META: Record<DayPhase, { label: string; colorClass: string }> = {
@@ -90,8 +95,13 @@ export const TopHud: React.FC<TopHudProps> = ({
   onSetTimeMode,
   onSetDayCycleDuration,
   onSetWeatherMode,
+  onSetQuality,
 }) => {
   const [timeMenuOpen, setTimeMenuOpen] = useState(false);
+  // 手機直放、橫放：上方面板縮成一兩行，按鈕收進「選單」
+  const layout = useLayoutKind();
+  const compact = layout !== 'wide';
+  const [menuOpen, setMenuOpen] = useState(false);
   const [weatherMenuOpen, setWeatherMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const weatherMenuRef = useRef<HTMLDivElement | null>(null);
@@ -151,15 +161,21 @@ export const TopHud: React.FC<TopHudProps> = ({
         : Volume2;
 
   return (
-    <header className="fixed top-3 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-4 px-5 py-2.5 rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl max-w-[97vw]">
+    <header
+      className={`fixed left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl ${
+        compact ? 'top-1.5 gap-x-3 gap-y-1.5 px-2.5 py-1.5 w-[calc(100vw-12px)]' : 'top-3 gap-x-4 gap-y-2 px-5 py-2.5 max-w-[97vw]'
+      }`}
+    >
       {/* Brand (Gate Name & Ticket Price) */}
-      <div className="flex items-center gap-2 pr-4 border-r border-white/15 shrink-0">
+      <div className={`flex items-center gap-2 shrink-0 ${compact ? '' : 'pr-4 border-r border-white/15'}`}>
         <button
           onClick={onOpenGateSettings}
           title="點擊修改大門名稱與入園門票價格"
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/35 text-amber-300 transition-colors cursor-pointer"
         >
-          <span className="text-base font-extrabold tracking-tight whitespace-nowrap">
+          <span
+            className={`font-extrabold tracking-tight whitespace-nowrap ${compact ? 'text-sm max-w-[7.5rem] truncate' : 'text-base'}`}
+          >
             {snapshot.parkName}
           </span>
           <Edit3 className="w-3.5 h-3.5 text-amber-300/80 shrink-0" />
@@ -168,7 +184,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         <button
           onClick={onOpenGateSettings}
           title="調整入園門票價格"
-          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-yellow-500/15 hover:bg-yellow-500/30 border border-yellow-400/40 text-yellow-200 text-xs font-extrabold font-mono-num whitespace-nowrap transition-colors cursor-pointer"
+          className={`${compact ? 'hidden' : 'flex'} items-center gap-1 px-2 py-1 rounded-lg bg-yellow-500/15 hover:bg-yellow-500/30 border border-yellow-400/40 text-yellow-200 text-xs font-extrabold font-mono-num whitespace-nowrap transition-colors cursor-pointer`}
         >
           <Ticket className="w-3.5 h-3.5 text-yellow-300" />
           <span>門票 ${snapshot.ticketPrice}</span>
@@ -178,14 +194,28 @@ export const TopHud: React.FC<TopHudProps> = ({
         <button
           onClick={onOpenJournal}
           title="園長手冊：園區等級、成就、每日故事"
-          className="sm:hidden flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-400/45 text-rose-100 text-xs font-bold whitespace-nowrap cursor-pointer"
+          className={`${compact ? 'flex' : 'hidden'} items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-400/45 text-rose-100 text-xs font-bold whitespace-nowrap cursor-pointer`}
         >
           {levelInfo.icon}Lv{snapshot.progress.level} {seasonInfo.icon}
         </button>
+
+        {/* 手機上：其他按鈕收在這裡 */}
+        {compact && (
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold whitespace-nowrap cursor-pointer ${
+              menuOpen ? 'bg-amber-500/30 border-amber-300/70 text-amber-100' : 'bg-white/10 border-white/25 text-slate-100'
+            }`}
+          >
+            {menuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
+            <span>{menuOpen ? '收起' : '選單'}</span>
+          </button>
+        )}
       </div>
 
       {/* Key Metrics */}
-      <div className="flex items-center gap-5">
+      <div className={`flex items-center ${compact ? 'gap-3' : 'gap-5'}`}>
         <div className="flex flex-col">
           <span className="text-[11px] text-slate-400 whitespace-nowrap">公園資產</span>
           <span className="text-base font-extrabold text-yellow-300 font-mono-num whitespace-nowrap">
@@ -203,7 +233,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           </span>
         </div>
 
-        <div className="flex flex-col">
+        <div className={`${compact ? 'hidden' : 'flex'} flex-col`}>
           <span className="text-[11px] text-slate-400 whitespace-nowrap">飼料存量</span>
           <span
             className={`text-base font-extrabold font-mono-num whitespace-nowrap ${
@@ -220,7 +250,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             <span className="text-base font-extrabold text-sky-300 font-mono-num whitespace-nowrap">
               {snapshot.satisfaction}%
             </span>
-            <div className="w-14 h-1.5 bg-white/15 rounded-full overflow-hidden">
+            <div className={`${compact ? 'hidden' : 'block'} w-14 h-1.5 bg-white/15 rounded-full overflow-hidden`}>
               <div
                 className={`h-full rounded-full transition-all duration-300 ${satColor}`}
                 style={{ width: `${snapshot.satisfaction}%` }}
@@ -229,7 +259,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           </div>
         </div>
 
-        <div className="hidden sm:flex flex-col">
+        <div className={`${compact ? 'hidden' : 'flex'} flex-col`}>
           <span className="text-[11px] text-slate-400 whitespace-nowrap">遊客 / 結算</span>
           <span className="text-sm font-bold text-slate-200 font-mono-num whitespace-nowrap">
             {snapshot.visitorCount} 人 · {snapshot.cycleTimeLeft}s
@@ -238,12 +268,18 @@ export const TopHud: React.FC<TopHudProps> = ({
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-2 pl-3 border-l border-white/15 shrink-0">
+      <div
+        className={
+          compact
+            ? `${menuOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center justify-center gap-1.5 pt-1.5 border-t border-white/10 max-h-[calc(100dvh-6rem)] overflow-y-auto`
+            : 'flex flex-wrap items-center justify-center gap-2 pl-3 border-l border-white/15'
+        }
+      >
         {/* 園長手冊：等級、季節、成就 */}
         <button
           onClick={onOpenJournal}
           title="園長手冊：園區等級、成就、每日故事"
-          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/45 text-rose-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className={`${compact ? 'hidden' : 'flex'} items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/45 text-rose-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
         >
           <span>
             {levelInfo.icon} Lv{snapshot.progress.level}
@@ -259,7 +295,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         </button>
 
         {/* Day-Night Cycle Control */}
-        <div className="relative" ref={menuRef}>
+        <div className={compact ? '' : 'relative'} ref={menuRef}>
           <button
             onClick={() => setTimeMenuOpen((v) => !v)}
             title="調整晝夜循環與時段"
@@ -269,13 +305,13 @@ export const TopHud: React.FC<TopHudProps> = ({
             <PhaseIcon className={`w-3.5 h-3.5 ${phaseInfo.colorClass}`} />
             <span className={phaseInfo.colorClass}>{phaseInfo.label}</span>
             <span className="font-mono-num text-slate-200">{snapshot.clockLabel}</span>
-            <span className="text-[10px] text-slate-400">
+            <span className="hidden xl:inline text-[10px] text-slate-400">
               ({snapshot.timeMode === 'auto' ? `${snapshot.dayCycleDuration}s` : '固定'})
             </span>
           </button>
 
           {timeMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-slate-950 border border-white/20 shadow-2xl p-3.5 z-50 flex flex-col gap-3">
+            <div className={`absolute top-full mt-2 ${compact ? 'left-2 right-2' : 'right-0 w-72'} max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl bg-slate-950 border border-white/20 shadow-2xl p-3.5 z-50 flex flex-col gap-3`}>
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
                   <Clock className="w-3.5 h-3.5 text-indigo-300" />
@@ -342,7 +378,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
 
         {/* Weather Cycle Control */}
-        <div className="relative" ref={weatherMenuRef}>
+        <div className={compact ? '' : 'relative'} ref={weatherMenuRef}>
           <button
             onClick={() => {
               setWeatherMenuOpen((v) => !v);
@@ -359,13 +395,13 @@ export const TopHud: React.FC<TopHudProps> = ({
           >
             <WeatherIcon className={`w-3.5 h-3.5 ${weatherInfo.colorClass}`} />
             <span className={weatherInfo.colorClass}>{weatherInfo.label}</span>
-            <span className="text-[10px] text-slate-300 font-mono-num">
+            <span className="hidden xl:inline text-[10px] text-slate-300 font-mono-num">
               ({snapshot.weatherMode === 'auto' ? `${snapshot.weatherTimeLeft}s` : '固定'})
             </span>
           </button>
 
           {weatherMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-64 rounded-xl bg-slate-950 border border-white/20 shadow-2xl p-3.5 z-50 flex flex-col gap-3">
+            <div className={`absolute top-full mt-2 ${compact ? 'left-2 right-2' : 'right-0 w-64'} max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl bg-slate-950 border border-white/20 shadow-2xl p-3.5 z-50 flex flex-col gap-3`}>
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
                   <WeatherIcon className={`w-3.5 h-3.5 ${weatherInfo.colorClass}`} />
@@ -448,7 +484,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">重置視角</span>
+          <span className="hidden xl:inline">重置視角</span>
         </button>
 
         {/* 說明視窗 */}
@@ -458,11 +494,15 @@ export const TopHud: React.FC<TopHudProps> = ({
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <HelpCircle className="w-3.5 h-3.5 text-amber-300" />
-          <span className="hidden md:inline">說明</span>
+          <span className="hidden xl:inline">說明</span>
         </button>
 
         {/* 背景音樂：自動換歌、輪播、固定一首、無音樂、全部靜音、音量 */}
+        {/* 畫質：自動、高、中、低 */}
+        <QualityControl quality={snapshot.quality} onSetQuality={onSetQuality} compact={compact} />
+
         <MusicControl
+          compact={compact}
           soundMuted={snapshot.soundMuted}
           onSetAllMuted={(muted) => {
             backgroundMusic.setMuted(muted);

@@ -64,18 +64,20 @@ export const dayWeatherMethods = {
     const keyframes = [
       {
         t: 0.0,
+        envI: 0.06,
         sky: 0x0b132b,
         amb: 0x64748b,
-        ambI: 0.28,
+        ambI: 0.15,
         hemiS: 0x1e293b,
         hemiG: 0x0f172a,
-        hemiI: 0.26,
+        hemiI: 0.13,
         sun: 0x93c5fd,
-        sunI: 0.45,
+        sunI: 0.28,
         star: 0.92,
       },
       {
         t: 0.22,
+        envI: 0.55,
         sky: 0xfdba74,
         amb: 0xfde68a,
         ambI: 0.36,
@@ -88,6 +90,7 @@ export const dayWeatherMethods = {
       },
       {
         t: 0.34,
+        envI: 1.0,
         sky: 0x93c5fd,
         amb: 0xffffff,
         ambI: 0.45,
@@ -100,6 +103,7 @@ export const dayWeatherMethods = {
       },
       {
         t: 0.58,
+        envI: 1.0,
         sky: 0x60a5fa,
         amb: 0xfffbeb,
         ambI: 0.54,
@@ -112,6 +116,7 @@ export const dayWeatherMethods = {
       },
       {
         t: 0.77,
+        envI: 0.5,
         sky: 0xea6d3b,
         amb: 0xfdba74,
         ambI: 0.35,
@@ -124,26 +129,28 @@ export const dayWeatherMethods = {
       },
       {
         t: 0.9,
+        envI: 0.06,
         sky: 0x0b132b,
         amb: 0x64748b,
-        ambI: 0.28,
+        ambI: 0.15,
         hemiS: 0x1e293b,
         hemiG: 0x0f172a,
-        hemiI: 0.26,
+        hemiI: 0.13,
         sun: 0x93c5fd,
-        sunI: 0.45,
+        sunI: 0.28,
         star: 0.92,
       },
       {
         t: 1.0,
+        envI: 0.06,
         sky: 0x0b132b,
         amb: 0x64748b,
-        ambI: 0.28,
+        ambI: 0.15,
         hemiS: 0x1e293b,
         hemiG: 0x0f172a,
-        hemiI: 0.26,
+        hemiI: 0.13,
         sun: 0x93c5fd,
-        sunI: 0.45,
+        sunI: 0.28,
         star: 0.92,
       },
     ];
@@ -177,6 +184,10 @@ export const dayWeatherMethods = {
 
     this.sunLight.color.setHex(k0.sun).lerp(this.sunScratch.setHex(k1.sun), alpha);
     this.sunLight.intensity = THREE.MathUtils.lerp(k0.sunI, k1.sunI, alpha);
+    // 環境反光也跟著天色變暗，不然晚上草地還是亮的
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(k0.envI, k1.envI, alpha);
+    // 晚上整體曝光也低一點
+    this.renderer.toneMappingExposure = 0.84 + 0.24 * this.scene.environmentIntensity;
 
     // Keep directional light elevated enough for clean island shadows both day & night
     const isNightish = p < 0.24 || p >= 0.84;
@@ -229,6 +240,7 @@ export const dayWeatherMethods = {
     this.sunLight.intensity *= mods.sunMultiplier;
     this.ambientLight.intensity *= mods.ambientMultiplier;
     this.hemiLight.intensity *= mods.hemiMultiplier;
+    this.scene.environmentIntensity *= mods.ambientMultiplier;
     this.starMaterial.opacity *= 1 - mods.starSuppression * 0.85;
     this.starField.visible = this.starMaterial.opacity > 0.03;
     if (!mods.sunVisible) {

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getLayoutKind, useLayoutKind } from '../hooks/useCompactLayout';
 import { CelebrationButton } from './CelebrationButton';
 import { ChevronDown, ChevronUp, Eye, Hammer, Info, LandPlot, Lock, Swords, Zap } from 'lucide-react';
 import { DINO_SPECIES, FACILITY_CONFIGS, FENCE_COST } from '../game/config';
@@ -46,7 +47,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   onStartCelebration,
   onOpenNursery,
 }) => {
-  const [collapsed, setCollapsed] = useState(false);
+  // 手機一開始先收起來，畫面才看得到樂園
+  const [collapsed, setCollapsed] = useState(() => getLayoutKind() !== 'wide');
+  const layout = useLayoutKind();
+  const compact = layout !== 'wide';
   const [activeTab, setActiveTab] = useState<CatalogTab>('animals');
   // 恐龍分頁：買成年恐龍還是買恐龍蛋
   const [dinoBuyMode, setDinoBuyMode] = useState<'adult' | 'egg'>('adult');
@@ -94,7 +98,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   };
 
   return (
-    <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center w-[min(1180px,97vw)] pointer-events-none">
+    <div
+      className={`fixed left-1/2 -translate-x-1/2 z-20 flex flex-col items-center pointer-events-none ${
+        compact ? 'bottom-1.5 w-[calc(100vw-12px)]' : 'bottom-3 w-[min(1180px,97vw)]'
+      }`}
+    >
       {/* 遊客多的時候：放煙火或氣球彩帶 */}
       <div className="mb-1.5 flex justify-center">
         <CelebrationButton celebration={snapshot.celebration} money={snapshot.money} onStart={onStartCelebration} />
@@ -110,10 +118,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       </button>
 
       {!collapsed && (
-        <section className="pointer-events-auto w-full rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl p-3 flex flex-col gap-2.5">
+        <section
+          className={`pointer-events-auto w-full rounded-2xl bg-slate-950/90 border border-white/15 shadow-2xl flex flex-col ${
+            compact
+              ? `p-2 gap-2 overflow-y-auto custom-scroll ${layout === 'landscape' ? 'max-h-[58dvh]' : 'max-h-[52dvh]'}`
+              : 'p-3 gap-2.5'
+          }`}
+        >
           {/* Header Tabs & Active Mode Status */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full">
+            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none]">
               <button
                 onClick={() => setActiveTab('animals')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -174,7 +188,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           {/* Dock Body */}
           <div className="flex flex-col md:flex-row gap-3 items-stretch">
             {/* Left Basic Tools */}
-            <div className="flex md:flex-col gap-1.5 md:w-44 shrink-0 md:pr-3 md:border-r border-white/10">
+            <div
+              className={
+                layout === 'portrait'
+                  ? 'grid grid-cols-2 gap-1.5'
+                  : 'flex md:flex-col gap-1.5 md:w-44 shrink-0 md:pr-3 md:border-r border-white/10'
+              }
+            >
               <button
                 onClick={() => onSelectTool('inspect')}
                 className={`flex-1 md:flex-initial flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-left transition-colors cursor-pointer ${
@@ -254,7 +274,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             {/* Right Catalog Grid */}
             <div className="flex-1 min-w-0">
               {activeTab === 'animals' && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
+                <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 pr-0.5 ${compact ? '' : 'max-h-44 overflow-y-auto'}`}>
                   {ANIMAL_ORDER.map((kind) => {
                     const a = ANIMAL_SPECIES[kind];
                     const isSelected =

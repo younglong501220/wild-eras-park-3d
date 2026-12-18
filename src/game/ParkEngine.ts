@@ -28,6 +28,7 @@ import { animalSystemMethods, type AnimalSystemMethods } from './engine/animalSy
 import { progressionSystemMethods, type ProgressionSystemMethods } from './engine/progressionSystem';
 import { celebrationSystemMethods, type CelebrationSystemMethods, type CelebrationFx } from './engine/celebrationSystem';
 import { createPlayerVisitState, playerVisitMethods, type PlayerVisitMethods, type PlayerVisitState } from './engine/playerVisit';
+import { createQualityState, qualityMethods, type QualityMethods, type QualityState } from './engine/quality';
 import type { CelebrationKind } from './celebration';
 import type { AnimalKind, BiomeKey } from './animals/animalSpecies';
 import type { SeasonKey } from './progression';
@@ -204,6 +205,9 @@ export class ParkEngine {
   lastFinance: FinancialSummary = emptyFinance();
 
   frameId = 0;
+  quality: QualityState = createQualityState();
+  /** 遊客視角時藏起來的地面格線 */
+  gridHelper: THREE.Object3D | null = null;
   lastTime = performance.now();
   disposed = false;
 
@@ -331,6 +335,7 @@ export class ParkEngine {
       this.renderer.compile(this.scene, this.camera);
     }
 
+    this.applyQualityLevel();
     this.bindEvents();
     this.registerVisitorAudioListeners();
     this.recalcMetrics();
@@ -573,7 +578,9 @@ export class ParkEngine {
     const tick = () => {
       if (this.disposed) return;
       const now = performance.now();
-      const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+      const realDt = (now - this.lastTime) / 1000;
+      const dt = Math.min(0.05, realDt);
+      this.updateAutoQuality(realDt);
       this.lastTime = now;
 
       if (this.cameraMode === 'first_person') {
@@ -652,6 +659,6 @@ export class ParkEngine {
 }
 
 // 方法依功能分在 src/game/engine/ 各檔，這裡併回同一個類別。
-export interface ParkEngine extends PersistenceMethods, VisitorSystemMethods, SceneSetupMethods, CameraControlMethods, ResearchArenaMethods, SettingsMethods, StaffSystemMethods, DinoSystemMethods, DayWeatherMethods, GridInputMethods, EconomyMethods, LandSystemMethods, AnimalSystemMethods, ProgressionSystemMethods, CelebrationSystemMethods, PlayerVisitMethods {}
+export interface ParkEngine extends PersistenceMethods, VisitorSystemMethods, SceneSetupMethods, CameraControlMethods, ResearchArenaMethods, SettingsMethods, StaffSystemMethods, DinoSystemMethods, DayWeatherMethods, GridInputMethods, EconomyMethods, LandSystemMethods, AnimalSystemMethods, ProgressionSystemMethods, CelebrationSystemMethods, PlayerVisitMethods, QualityMethods {}
 
-Object.assign(ParkEngine.prototype, persistenceMethods, visitorSystemMethods, sceneSetupMethods, cameraControlMethods, researchArenaMethods, settingsMethods, staffSystemMethods, dinoSystemMethods, dayWeatherMethods, gridInputMethods, economyMethods, landSystemMethods, animalSystemMethods, progressionSystemMethods, celebrationSystemMethods, playerVisitMethods);
+Object.assign(ParkEngine.prototype, persistenceMethods, visitorSystemMethods, sceneSetupMethods, cameraControlMethods, researchArenaMethods, settingsMethods, staffSystemMethods, dinoSystemMethods, dayWeatherMethods, gridInputMethods, economyMethods, landSystemMethods, animalSystemMethods, progressionSystemMethods, celebrationSystemMethods, playerVisitMethods, qualityMethods);

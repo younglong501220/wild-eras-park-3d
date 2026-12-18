@@ -89,6 +89,7 @@ export interface GateSignageHandle {
 
 export interface WorldBuildResult {
   grassTileMeshes: THREE.Mesh[];
+  gridHelper: THREE.Object3D;
   oceanMesh: THREE.Mesh;
   treeAnchors: THREE.Group[];
   gateSignage: GateSignageHandle;
@@ -301,7 +302,8 @@ export function buildWorldEnvironment(
   environmentGroup.add(oceanMesh);
 
   // 28 x 28 草地網格（中間兩欄是主街）
-  const tileGeo = new THREE.BoxGeometry(CELL_SIZE - 0.04, 0.2, CELL_SIZE - 0.04);
+  // 格子之間不留縫：留縫會露出下面灰色的岩石，在遊客視角看起來像腳下一條灰線
+  const tileGeo = new THREE.BoxGeometry(CELL_SIZE, 0.2, CELL_SIZE);
   const grassLightMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.85 });
   const grassDarkMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.85 });
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 });
@@ -321,7 +323,7 @@ export function buildWorldEnvironment(
   }
 
   // 網格線
-  const gridHelper = new THREE.GridHelper(totalSize, GRID_SIZE, 0x1e293b, 0x365314);
+  const gridHelper = new THREE.GridHelper(totalSize, GRID_SIZE, 0x365314, 0x365314);
   gridHelper.position.y = 0.015;
   const gridMats = Array.isArray(gridHelper.material) ? gridHelper.material : [gridHelper.material];
   gridMats.forEach((m) => {
@@ -476,5 +478,5 @@ export function buildWorldEnvironment(
     },
   };
 
-  return { grassTileMeshes, oceanMesh, treeAnchors, gateSignage };
+  return { grassTileMeshes, oceanMesh, treeAnchors, gateSignage, gridHelper };
 }

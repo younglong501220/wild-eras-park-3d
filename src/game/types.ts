@@ -352,6 +352,15 @@ export interface AnalyticsPoint {
   weather: WeatherType;
 }
 
+/** 畫質：自動（太卡會自己調低）或固定高、中、低 */
+export type QualityMode = 'auto' | 'high' | 'medium' | 'low';
+export type QualityLevel = 'high' | 'medium' | 'low';
+
+export interface QualitySnapshot {
+  mode: QualityMode;
+  level: QualityLevel;
+}
+
 export interface GameSnapshot {
   money: number;
   dinoCount: number;
@@ -386,6 +395,7 @@ export interface GameSnapshot {
   ticketFeedback: 'cheap' | 'fair' | 'expensive';
   soundMuted: boolean;
   soundVolume: number;
+  quality: QualitySnapshot;
   weatherMode: WeatherMode;
   currentWeather: WeatherType;
   weatherTimeLeft: number;
