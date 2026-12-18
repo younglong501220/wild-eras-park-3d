@@ -31,7 +31,7 @@ export const cameraControlMethods = {
       this.fpWalkPhase = 0;
       this.fpKeys.clear();
       this.updateFirstPersonOrientation();
-      this.callbacks.onToast('已進入第一人稱遊客視角：使用 WASD / 方向鍵移動、滑鼠拖曳環顧園區', 'info');
+      this.startPlayerVisit();
     } else {
       this.cameraMode = 'overview';
       this.fpKeys.clear();
@@ -56,7 +56,8 @@ export const cameraControlMethods = {
       this.renderer.render(this.scene, this.camera);
       this.soundEffects.playCameraShutter();
       const dataUrl = this.renderer.domElement.toDataURL('image/png');
-      this.callbacks.onToast('已拍下園區實景照片！', 'success');
+      this.callbacks.onToast('📸 拍好了！照片放在右下角的相簿', 'success');
+      if (this.cameraMode === 'first_person') this.playerTookPhoto();
       return dataUrl;
     } catch {
       this.callbacks.onToast('拍照失敗，無法擷取畫面', 'error');

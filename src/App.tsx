@@ -11,6 +11,7 @@ import { BottomDock, ToolOptions } from './components/BottomDock';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
 import { JournalModal } from './components/JournalModal';
 import { GuideModal } from './components/GuideModal';
+import { NurseryModal } from './components/NurseryModal';
 import { CapturedPhoto, FirstPersonOverlay } from './components/FirstPersonOverlay';
 import { GateSettingsModal } from './components/GateSettingsModal';
 import { ManagementModal } from './components/ManagementModal';
@@ -33,7 +34,7 @@ import { ParkEngine } from './game/ParkEngine';
 import { STARTING_PLOTS } from './game/land';
 import { INITIAL_CELEBRATION } from './game/celebration';
 import { INITIAL_VISITOR_MOOD } from './game/visitorMood';
-import { Celebration, GameSnapshot, GridCellSave, ProgressSnapshot, StaffRole, ToolMode } from './game/types';
+import { Celebration, GameSnapshot, GridCellSave, PlayerVisitSnapshot, ProgressSnapshot, StaffRole, ToolMode } from './game/types';
 
 // 萬獸紀元樂園自己的存檔，和原本的恐龍大亨、動物王國分開
 const SNAPSHOT_STORAGE_KEY = 'wild_eras_park_3d_snapshot_v1';
@@ -44,7 +45,7 @@ interface FloatingItem {
   x: number;
   y: number;
   text: string;
-  variant: 'ticket' | 'shop';
+  variant: 'ticket' | 'shop' | 'chat';
 }
 
 interface ToastState {
@@ -66,9 +67,24 @@ const INITIAL_PROGRESS: ProgressSnapshot = {
   seasonElapsed: 0,
   seasonsSeen: ['spring'],
   parkDay: 1,
+  hatchDays: 2,
+  growDays: 6,
+  todayVisitors: 0,
+  dayStartMoney: -1,
   diary: [],
   eggs: [],
   paintedBiomes: [],
+};
+
+const INITIAL_PLAYER_VISIT: PlayerVisitSnapshot = {
+  active: false,
+  happy: 60,
+  tasks: [],
+  nearby: null,
+  done: false,
+  doneCount: 0,
+  totalCount: 0,
+  reward: 0,
 };
 
 const INITIAL_SNAPSHOT: GameSnapshot = {
@@ -81,6 +97,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
   cleanlinessRating: 100,
   feedStock: START_FEED,
   autoBuyFeed: true,
+  clownAct: 'random',
   litterCount: 0,
   fenceCount: 0,
   facilityCounts: {
@@ -159,6 +176,7 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
   progress: INITIAL_PROGRESS,
   celebration: INITIAL_CELEBRATION,
   visitorMood: INITIAL_VISITOR_MOOD,
+  playerVisit: INITIAL_PLAYER_VISIT,
 };
 
 function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } {
@@ -207,6 +225,7 @@ function loadPersistedSnapshot(): { snapshot: GameSnapshot; hasSaved: boolean } 
       cameraMode: 'overview',
       celebration: INITIAL_CELEBRATION,
       visitorMood: INITIAL_VISITOR_MOOD,
+      playerVisit: INITIAL_PLAYER_VISIT,
     };
     return { snapshot: merged, hasSaved: true };
   } catch {
@@ -263,6 +282,7 @@ export default function App() {
   const [webglError, setWebglError] = useState<string | null>(null);
   const [journalOpen, setJournalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [nurseryOpen, setNurseryOpen] = useState(false);
   const [celebration, setCelebration] = useState<(Celebration & { id: number }) | null>(null);
   const celebQueueRef = useRef<(Celebration & { id: number })[]>([]);
   const celebIdRef = useRef(1);
@@ -336,7 +356,7 @@ export default function App() {
             setFloatingItems((prev) => [...prev.slice(-24), { id, x, y, text, variant }]);
             window.setTimeout(() => {
               setFloatingItems((prev) => prev.filter((item) => item.id !== id));
-            }, 1500);
+            }, variant === 'chat' ? 2600 : 1500);
           },
         },
         saved?.hasSaved ? { snapshot: saved.snapshot, gridLayout: savedGrid } : undefined
@@ -430,7 +450,11 @@ export default function App() {
         {floatingItems.map((item) => (
           <div
             key={item.id}
-            className={`floating-money ${item.variant === 'shop' ? 'shop text-emerald-300' : 'text-yellow-300'}`}
+            className={
+              item.variant === 'chat'
+                ? 'chat-bubble'
+                : `floating-money ${item.variant === 'shop' ? 'shop text-emerald-300' : 'text-yellow-300'}`
+            }
             style={{ left: item.x, top: item.y }}
           >
             {item.text}
@@ -445,6 +469,7 @@ export default function App() {
           onOpenManagement={() => setMgmtOpen(true)}
           onOpenJournal={() => setJournalOpen(true)}
           onOpenGuide={() => setGuideOpen(true)}
+          onOpenNursery={() => setNurseryOpen(true)}
           onOpenShowcase={() => {
             setInspectedDinoId(null);
             setShowcaseOpen(true);
@@ -484,6 +509,7 @@ export default function App() {
             }
           }}
           onMoveStep={(fwd, strafe) => engineRef.current?.moveFirstPersonStep(fwd, strafe)}
+          onInteract={() => engineRef.current?.playerInteract()}
           onDeletePhoto={(id) =>
             setCapturedPhotos((prev) => prev.filter((p) => p.id !== id))
           }
@@ -508,6 +534,7 @@ export default function App() {
           onOpenResearchLab={() => setResearchOpen(true)}
           onOpenArena={() => setArenaOpen(true)}
           onStartCelebration={() => engineRef.current?.startCelebration()}
+          onOpenNursery={() => setNurseryOpen(true)}
         />
       )}
 
@@ -536,6 +563,16 @@ export default function App() {
 
       {/* 園長手冊：等級、成就、日記 */}
       <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      {/* 恐龍育嬰室：蛋孵化、寶寶長大的過程與外型 */}
+      <NurseryModal
+        open={nurseryOpen}
+        snapshot={snapshot}
+        onClose={() => setNurseryOpen(false)}
+        onFocus={(gx, gz) => engineRef.current?.focusCameraOn(gx, gz)}
+        onFeedDino={(dinoId) => engineRef.current?.feedSingleDino(dinoId)}
+        onSetHatchDays={(days) => engineRef.current?.setHatchDays(days)}
+        onSetGrowDays={(days) => engineRef.current?.setGrowDays(days)}
+      />
       <JournalModal
         open={journalOpen}
         snapshot={snapshot}
@@ -564,6 +601,7 @@ export default function App() {
         onFireStaff={(role: StaffRole) => engineRef.current?.fireStaff(role)}
         onBuyFeed={() => engineRef.current?.buyFeedPack()}
         onToggleAutoBuyFeed={() => engineRef.current?.toggleAutoBuyFeed()}
+        onSetClownAct={(act) => engineRef.current?.setClownAct(act)}
         onInspectDino={handleInspectPlacedDino}
         onFeedDino={(dinoId) => engineRef.current?.feedSingleDino(dinoId)}
         onSetTicketPrice={(price) => engineRef.current?.setTicketPrice(price)}
@@ -623,6 +661,10 @@ export default function App() {
         }}
         onFeedDino={(dinoId) => engineRef.current?.feedSingleDino(dinoId)}
         onSellDino={(dinoId) => engineRef.current?.sellSingleDino(dinoId)}
+        onOpenNursery={() => {
+          setShowcaseOpen(false);
+          setNurseryOpen(true);
+        }}
       />
     </div>
   );

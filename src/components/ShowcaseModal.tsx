@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { X } from 'lucide-react';
 import { DINO_SPECIES } from '../game/config';
 import { createDinosaur, setDinosaurAnimationState } from '../game/dinosaurFactory';
+import { DINO_STAGES, dinoSizeScale, getDinoStage, setPreviewLook } from '../game/dinoLook';
 import { GameSnapshot } from '../game/types';
 
 interface ShowcaseModalProps {
@@ -14,6 +15,7 @@ interface ShowcaseModalProps {
   onChangeSpecies: (speciesType: number) => void;
   onFeedDino: (dinoId: number) => void;
   onSellDino: (dinoId: number) => void;
+  onOpenNursery: () => void;
 }
 
 export const ShowcaseModal: React.FC<ShowcaseModalProps> = ({
@@ -25,6 +27,7 @@ export const ShowcaseModal: React.FC<ShowcaseModalProps> = ({
   onChangeSpecies,
   onFeedDino,
   onSellDino,
+  onOpenNursery,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dinoGroupRef = useRef<THREE.Group | null>(null);
@@ -35,6 +38,8 @@ export const ShowcaseModal: React.FC<ShowcaseModalProps> = ({
     inspectedDinoId !== null
       ? snapshot.dinosaurs.find((d) => d.id === inspectedDinoId) || null
       : null;
+  const lookRef = useRef<{ id: number; growth: number } | null>(null);
+  lookRef.current = activeEntity ? { id: activeEntity.id, growth: activeEntity.growth } : null;
 
   useEffect(() => {
     if (!open || !stageRef.current) return;
@@ -73,6 +78,12 @@ export const ShowcaseModal: React.FC<ShowcaseModalProps> = ({
 
     const dinoGroup = createDinosaur(speciesType);
     dinoGroup.rotation.y = 0.5;
+    // 看場內某一隻時，用牠自己的樣子（寶寶的外型、個體顏色）
+    const inspected = lookRef.current;
+    if (inspected) {
+      setPreviewLook(dinoGroup, inspected.growth, inspected.id);
+      dinoGroup.scale.setScalar(Math.max(0.7, dinoSizeScale(inspected.growth)));
+    }
     dinoGroupRef.current = dinoGroup;
     scene.add(dinoGroup);
 
@@ -171,7 +182,7 @@ export const ShowcaseModal: React.FC<ShowcaseModalProps> = ({
       window.removeEventListener('pointerup', onUp);
       renderer.dispose();
     };
-  }, [open, speciesType]);
+  }, [open, speciesType, inspectedDinoId]);
 
   if (!open) return null;
 
@@ -274,6 +285,19 @@ export const ShowcaseModal: React.FC<ShowcaseModalProps> = ({
               {/* Active Individual Performance (when inspecting a placed dinosaur) */}
               {activeEntity ? (
                 <div className="bg-slate-950/60 border border-white/10 rounded-xl p-3 flex flex-col gap-2">
+                  {activeEntity.growth < 100 && (
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-pink-500/10 border border-pink-400/30 px-2 py-1.5 text-xs">
+                      <span className="text-pink-100">
+                        {getDinoStage(activeEntity.growth).icon} 寶寶 #{activeEntity.id}：{getDinoStage(activeEntity.growth).name}（成長 {activeEntity.growth}%，{DINO_STAGES.length} 個階段）
+                      </span>
+                      <button
+                        onClick={onOpenNursery}
+                        className="px-2 py-0.5 rounded-md bg-pink-500/25 hover:bg-pink-500/40 border border-pink-400/50 text-pink-100 font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        看成長過程
+                      </button>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-emerald-300">
                       場內個體即時表現：{activeEntity.performanceStatus}

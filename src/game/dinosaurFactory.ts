@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { DINO_SPECIES } from './config';
+import { applyDinoLook } from './dinoLook';
 import { DinoAnimActions, DinoAnimState } from './types';
 
 /**
@@ -292,6 +293,9 @@ export function createDinosaur(type: number): THREE.Group {
       bodyRig.add(modelWrapper);
 
       bindGltfAnimParts(model, animParts);
+      rootGroup.userData.lookModel = model;
+      const pending = rootGroup.userData.pendingLook as { growth: number; seed: number } | undefined;
+      if (pending) applyDinoLook(model, pending.growth, pending.seed);
 
       if (gltf.animations && gltf.animations.length > 0) {
         const mixer = new THREE.AnimationMixer(model);

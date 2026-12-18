@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { FEED_PACK_AMOUNT, FEED_PACK_COST, GRID_SIZE } from '../config';
 import { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { applyDinoLook, dinoFeedGrowth, updateBabyTag } from '../dinoLook';
 import { DinoAnimParts, GLTF_MODEL_PATHS, MODEL_YAW_OFFSET, TARGET_MODEL_EXTENT, bindGltfAnimParts, extractDinoAnimationActions } from '../dinosaurFactory';
 import { DinoAnimState, DinoEntity } from '../types';
 import { gridToWorld, isEntranceCell } from '../worldBuilder';
@@ -42,7 +43,7 @@ export const dinoSystemMethods = {
     }
     this.feedStock -= feedUsed;
     dino.satiety = Math.min(100, dino.satiety + 45);
-    dino.growth = Math.min(100, dino.growth + 25);
+    dino.growth = Math.min(100, dino.growth + dinoFeedGrowth(this.growDays));
     this.triggerDinoEating(dino, 2.8);
     this.updateDinoPerformance(dino);
     this.soundEffects.playDinoFeed(dino.type, dino.mesh.position, dino.mesh);
@@ -163,6 +164,11 @@ export const dinoSystemMethods = {
         bodyRig.add(modelWrapper);
 
         bindGltfAnimParts(model, animParts);
+        // 依照成長階段改變外型（頭大小、尾巴、顏色、蛋殼），每隻顏色也有一點不同
+        entity.mesh.userData.lookModel = model;
+        applyDinoLook(model, entity.growth, entity.id);
+        entity.mesh.userData.babyTag && ((entity.mesh.userData.babyTag as { lastGrowth: number }).lastGrowth = -10);
+        updateBabyTag(entity.mesh, model, entity.config.name, entity.growth);
 
         if (gltf.animations && gltf.animations.length > 0) {
           const mixer = new THREE.AnimationMixer(model);

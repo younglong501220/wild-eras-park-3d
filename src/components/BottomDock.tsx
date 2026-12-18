@@ -32,6 +32,7 @@ interface BottomDockProps {
   onOpenResearchLab: () => void;
   onOpenArena: () => void;
   onStartCelebration: () => void;
+  onOpenNursery: () => void;
 }
 
 type CatalogTab = 'animals' | 'biomes' | 'dinos' | 'shops' | 'utilities';
@@ -43,6 +44,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   onOpenResearchLab,
   onOpenArena,
   onStartCelebration,
+  onOpenNursery,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<CatalogTab>('animals');
@@ -84,7 +86,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       }
       case 'egg': {
         const cfg = DINO_SPECIES[snapshot.selectedDinoType];
-        return `放【${cfg.name}蛋】($${eggPrice(cfg.cost)})：點右邊恐龍區的空地，大約 75 秒孵化（最多同時 ${MAX_EGGS} 顆）`;
+        return `放【${cfg.name}蛋】($${eggPrice(cfg.cost)})：點右邊恐龍區的空地，要孵幾天可以在育嬰室調整（最多同時 ${MAX_EGGS} 顆）`;
       }
       case 'land':
         return `購買土地（下一塊 $${snapshot.nextLandPrice.toLocaleString()}）：點綠色告示牌那塊地，要緊鄰主街或你的地`;
@@ -363,6 +365,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       孵蛋中 {snapshot.progress.eggs.length}/{MAX_EGGS}
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={onOpenNursery}
+                    className="ml-auto px-2.5 py-1 rounded-lg border border-pink-400/50 bg-pink-500/15 hover:bg-pink-500/30 text-pink-100 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                  >
+                    🥚 育嬰室：看孵化和長大
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
                   {dinos.map((cfg) => {

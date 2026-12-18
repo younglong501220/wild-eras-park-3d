@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
 import { ENTRANCE_CELLS, FACILITY_CONFIGS, GRID_SIZE, HALF_WORLD, MAX_VISITORS, VISITOR_SPAWN_INTERVAL } from '../config';
-import { createLitterMesh, createVisitorMesh } from '../propFactory';
+import { createChildMesh, createLitterMesh, createVisitorMesh } from '../propFactory';
 import { FacilityKey, VisitorMoodSnapshot } from '../types';
 import { INITIAL_VISITOR_MOOD } from '../visitorMood';
 import { gridToWorld, isEntranceCell, worldToGrid } from '../worldBuilder';
 import { VisitorExclaimKind } from '../soundEffects';
-import { Visitor } from '../Visitor';
+import { FamilyMember, Visitor } from '../Visitor';
+import { pickChatReply, planAnimalChatter } from '../animalChatter';
 
 import type { ParkEngine } from '../ParkEngine';
 import { _vec3A, _vec3B, VisitorInteractionEvent } from './shared';
@@ -133,21 +134,112 @@ export const visitorSystemMethods = {
     }
     return list;
   },
-  spawnVisitor(this: ParkEngine): void {
+  /** 遊客在動物前面聊天：一句一句冒出對話泡泡 */
+  updateVisitorChat(this: ParkEngine, v: Visitor, dt: number): void {
+    if (v.chatQueue.length === 0) return;
+    const next = v.chatQueue[0];
+    next.delay -= dt;
+    if (next.delay > 0) return;
+    v.chatQueue.shift();
+    const kid = next.fromKid ? v.family.find((m) => m.kid) : undefined;
+    const pos = kid ? kid.mesh.position.clone().setY(-0.55) : v.mesh.position;
+    this.spawnPopup(pos, next.text, 'chat');
+    v.excitement = Math.min(100, v.excitement + 1.5);
+  },
+  /** 遊客偶爾拿手機拍照：舉手機、閃一下 */
+  updateVisitorPhoto(this: ParkEngine, v: Visitor, dt: number, subject: string): void {
+    const phone = v.mesh.userData.phone as THREE.Object3D | undefined;
+    const flash = v.mesh.userData.flash as THREE.Mesh | undefined;
+    if (!phone || !flash) return;
+    if (v.photoTime <= 0) {
+      if (v.photoTaken || !subject) return;
+      // 每一站大約三分之一的機會拍照；帶小朋友的更愛拍
+      const rate = v.family.length > 0 ? 0.32 : 0.2;
+      if (Math.random() < dt * rate) {
+        v.photoTime = 1.4;
+        v.photoTaken = true;
+        v.waitTimer = Math.max(v.waitTimer, 1.5);
+      } else {
+        return;
+      }
+    }
+    const before = v.photoTime;
+    v.photoTime = Math.max(0, v.photoTime - dt);
+    const arms = v.mesh.userData.arms as THREE.Object3D[] | undefined;
+    const raised = v.photoTime > 0;
+    phone.visible = raised;
+    if (arms && arms.length === 2) {
+      arms[1].rotation.x = raised ? -1.45 : 0;
+      arms[1].rotation.z = raised ? 0.35 : 0;
+    }
+    // 舉起來 0.7 秒後按快門，閃光亮一下
+    if (before > 0.7 && v.photoTime <= 0.7) {
+      v.excitement = Math.min(100, v.excitement + 3);
+      if (Math.random() < 0.45) {
+        const who = v.kidCount > 0 ? '幫小朋友拍照' : '拍照';
+        this.spawnPopup(v.mesh.position, `📸 ${who}${subject ? ' ' + subject : ''}`, 'shop');
+      }
+    }
+    flash.visible = v.photoTime <= 0.7 && v.photoTime > 0.55;
+  },
+  /** 園區裡一共有幾個人（親子團每個人都算） */
+  getVisitorHeadcount(this: ParkEngine): number {
+    let n = 0;
+    for (const v of this.visitors) n += v.groupSize;
+    return n;
+  },
+  /** 遊客離開或重新開始時，把他和親子團成員都從場景拿掉 */
+  removeVisitorMeshes(this: ParkEngine, v: Visitor): void {
+    this.scene.remove(v.mesh);
+    for (const m of v.family) this.scene.remove(m.mesh);
+  },
+  spawnVisitor(this: ParkEngine, forceFamily = false): void {
     const mesh = createVisitorMesh();
     const entry = ENTRANCE_CELLS[Math.floor(Math.random() * ENTRANCE_CELLS.length)];
     const entryWorld = gridToWorld(entry.gx, entry.gz);
     mesh.position.set(entryWorld.x + (Math.random() - 0.5) * 0.6, 0, HALF_WORLD + 1.4);
     this.scene.add(mesh);
 
+    // 親子團：春天、夏天比較多
+    const familyChance = this.season === 'summer' || this.season === 'spring' ? 0.38 : 0.28;
+    const family: FamilyMember[] = [];
+    if (forceFamily || Math.random() < familyChance) {
+      const kids = Math.random() < 0.55 ? 1 : 2;
+      const extraAdult = Math.random() < 0.5;
+      const slots: Array<{ side: number; back: number }> = [
+        { side: 0.48, back: 0.15 },
+        { side: -0.48, back: 0.15 },
+      ];
+      for (let i = 0; i < kids; i++) {
+        const kidMesh = createChildMesh();
+        const slot = slots[i];
+        kidMesh.position.set(mesh.position.x + slot.side, 0, mesh.position.z + 0.4 + i * 0.3);
+        this.scene.add(kidMesh);
+        family.push({ mesh: kidMesh, kid: true, side: slot.side, back: slot.back, phase: Math.random() * 6 });
+      }
+      if (extraAdult) {
+        const adult = createVisitorMesh();
+        const side = kids === 1 ? -0.5 : 0;
+        const back = kids === 1 ? 0.05 : 0.75;
+        adult.position.set(mesh.position.x + side, 0, mesh.position.z + 0.8);
+        this.scene.add(adult);
+        family.push({ mesh: adult, kid: false, side, back, phase: Math.random() * 6 });
+      }
+    }
+
     this.noteServedVisitor();
-    this.visitors.push(
-      new Visitor({
-        id: this.nextId++,
-        mesh,
-        entryWorld,
-      })
-    );
+    const visitor = new Visitor({
+      id: this.nextId++,
+      mesh,
+      entryWorld,
+      family,
+    });
+    if (family.length > 0) {
+      // 帶小朋友來的團，大多兩種都想看
+      if (Math.random() < 0.6) visitor.fan = 'both';
+      visitor.speed = Math.min(visitor.speed, 2.3);
+    }
+    this.visitors.push(visitor);
   },
   assignVisitorNextStep(this: ParkEngine, v: Visitor): void {
     const curGrid = worldToGrid(v.mesh.position.x, v.mesh.position.z) || { gx: ENTRANCE_CELLS[0].gx, gz: ENTRANCE_CELLS[0].gz };
@@ -259,6 +351,10 @@ export const visitorSystemMethods = {
       if (e >= 70) mood.happy++;
       else if (e >= 45) mood.ok++;
       else mood.unhappy++;
+      if (v.family.length > 0) {
+        mood.families++;
+        mood.kids += v.kidCount;
+      }
       if (v.fan === 'animal') mood.animalFans++;
       else if (v.fan === 'dino') mood.dinoFans++;
       else mood.bothFans++;
@@ -341,7 +437,7 @@ export const visitorSystemMethods = {
     this.visitorSpawnTimer -= dt;
     if (this.visitorSpawnTimer <= 0) {
       this.visitorSpawnTimer = spawnInterval;
-      if (this.visitors.length < targetCap) {
+      if (this.getVisitorHeadcount() < targetCap) {
         this.spawnVisitor();
       }
     }
@@ -351,10 +447,52 @@ export const visitorSystemMethods = {
       v.updateNeeds(dt);
       v.updateWalkMotion();
 
+      if (v.state === 'watching_show' && v.path.length === 0) {
+        // 圍觀小丑：面向小丑、拍手，表演結束就繼續逛
+        const clown = this.staff.find((st) => st.id === v.watchingStaffId);
+        if (!clown || (clown.performTimer ?? 0) <= 0) {
+          if (v.waitTimer > 2) v.waitTimer = 0.4 + Math.random() * 0.9;
+        } else {
+          v.mesh.rotation.y = Math.atan2(
+            clown.mesh.position.x - v.mesh.position.x,
+            clown.mesh.position.z - v.mesh.position.z
+          );
+        }
+        const arms = v.mesh.userData.arms as THREE.Object3D[] | undefined;
+        if (arms && arms.length === 2 && v.photoTime <= 0) {
+          const clap = Math.sin(v.animPhase * 1.4);
+          arms[0].rotation.x = -1.15;
+          arms[1].rotation.x = -1.15;
+          arms[0].rotation.z = -0.25 - clap * 0.2;
+          arms[1].rotation.z = 0.25 + clap * 0.2;
+        }
+        v.mesh.position.y = Math.abs(Math.sin(v.animPhase * 0.5)) * 0.06;
+        this.updateVisitorPhoto(v, dt, clown ? '🤡' : '');
+        v.waitTimer -= dt;
+        if (v.waitTimer <= 0) {
+          v.mesh.position.y = 0;
+          if (arms && arms.length === 2) {
+            arms[0].rotation.z = 0;
+            arms[1].rotation.z = 0;
+          }
+          v.watchingStaffId = null;
+          v.excitement = Math.min(100, v.excitement + 8);
+          if (Math.random() < 0.3) this.spawnPopup(v.mesh.position, '👏 小丑好好笑！', 'shop');
+          this.assignVisitorNextStep(v);
+        }
+        continue;
+      }
+
       if (v.state === 'viewing' || v.state === 'using_facility') {
         v.waitTimer -= dt;
         v.mesh.position.y =
           v.state === 'viewing' ? Math.abs(Math.sin(v.animPhase * 0.6)) * 0.12 : 0;
+        if (v.state === 'viewing') {
+          const d = this.dinosaurs.find((x) => x.id === v.targetDinoId);
+          const a = d ? undefined : this.animals.find((x) => x.id === v.targetAnimalId);
+          this.updateVisitorPhoto(v, dt, d ? d.config.name : a ? a.config.icon : '');
+          this.updateVisitorChat(v, dt);
+        }
 
         if (v.state === 'viewing') {
           const targetDino = this.dinosaurs.find((d) => d.id === v.targetDinoId);
@@ -370,6 +508,7 @@ export const visitorSystemMethods = {
 
         if (v.waitTimer <= 0) {
           v.mesh.position.y = 0;
+          v.chatQueue.length = 0;
           if (v.state === 'viewing') {
             v.viewsLeft -= 1;
             const g = worldToGrid(v.mesh.position.x, v.mesh.position.z);
@@ -396,16 +535,42 @@ export const visitorSystemMethods = {
         }
       } else {
         if (v.state === 'entering') {
-          this.money += this.ticketPrice;
-          this.currentFinance.gateRevenue += this.ticketPrice;
-          this.recordRevenue(this.ticketPrice);
-          this.spawnPopup(v.mesh.position, `+$${this.ticketPrice} 入園門票`, 'ticket');
+          // 親子團：大人全票，小朋友半票
+          const kids = v.kidCount;
+          const adults = v.groupSize - kids;
+          const fee = this.ticketPrice * adults + Math.round(this.ticketPrice * 0.5) * kids;
+          this.money += fee;
+          this.todayVisitors += v.groupSize;
+          this.currentFinance.gateRevenue += fee;
+          this.recordRevenue(fee);
+          this.spawnPopup(
+            v.mesh.position,
+            kids > 0 ? `+$${fee} 親子門票（${adults} 大 ${kids} 小）` : `+$${fee} 入園門票`,
+            'ticket'
+          );
           this.assignVisitorNextStep(v);
         } else if (v.state === 'walking') {
           v.state = 'viewing';
           v.waitTimer = 1.9 + Math.random() * 1.2;
+          v.photoTaken = false;
           const animal = v.targetAnimalId !== null ? this.animals.find((a) => a.id === v.targetAnimalId) : undefined;
           if (animal) {
+            // 在動物前面多站一會兒，聊聊看到什麼
+            v.waitTimer = 4.5 + Math.random() * 2.5 + (v.kidCount > 0 ? 1 : 0);
+            v.chatQueue = planAnimalChatter(animal.config.kind, v.kidCount > 0, animal.happiness >= 60);
+            // 旁邊也在看同一隻的遊客會接話
+            const buddy = this.visitors.find(
+              (o) =>
+                o !== v &&
+                o.state === 'viewing' &&
+                o.targetAnimalId === animal.id &&
+                o.chatQueue.length === 0 &&
+                o.mesh.position.distanceTo(v.mesh.position) < 4.5
+            );
+            if (buddy && v.chatQueue.length > 0 && Math.random() < 0.7) {
+              buddy.chatQueue.push({ delay: v.chatQueue[0].delay + 1.3, text: pickChatReply(), fromKid: false });
+              buddy.waitTimer = Math.max(buddy.waitTimer, v.chatQueue[0].delay + 2.5);
+            }
             const outcome = v.interactWithAnimal(animal, this.satisfaction);
             this.money += outcome.earned;
             this.currentFinance.ticketRevenue += outcome.earned;
@@ -487,11 +652,13 @@ export const visitorSystemMethods = {
             v.targetFacility = null;
           }
         } else if (v.state === 'leaving') {
-          this.scene.remove(v.mesh);
+          this.removeVisitorMeshes(v);
           this.visitors.splice(i, 1);
         }
       }
     }
+
+    for (const v of this.visitors) v.updateFamily(dt);
   },
 };
 

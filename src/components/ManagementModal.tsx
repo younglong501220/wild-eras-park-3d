@@ -6,9 +6,10 @@ import {
   MAX_TICKET_PRICE,
   MIN_TICKET_PRICE,
   STAFF_CONFIGS,
+  CLOWN_ACT_INFO,
   TICKET_PRICE_STEP,
 } from '../game/config';
-import { GameSnapshot, StaffRole } from '../game/types';
+import { ClownActSetting, GameSnapshot, StaffRole } from '../game/types';
 
 interface ManagementModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ interface ManagementModalProps {
   onFireStaff: (role: StaffRole) => void;
   onBuyFeed: () => void;
   onToggleAutoBuyFeed: () => void;
+  onSetClownAct: (act: ClownActSetting) => void;
   onInspectDino: (dinoId: number, speciesType: number) => void;
   onFeedDino: (dinoId: number) => void;
   onSetTicketPrice: (price: number) => void;
@@ -36,6 +38,7 @@ export const ManagementModal: React.FC<ManagementModalProps> = ({
   onFireStaff,
   onBuyFeed,
   onToggleAutoBuyFeed,
+  onSetClownAct,
   onInspectDino,
   onFeedDino,
   onSetTicketPrice,
@@ -334,6 +337,31 @@ export const ManagementModal: React.FC<ManagementModalProps> = ({
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-400 truncate">{cfg.desc}</div>
+                        {role === 'performer' && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                            <span className="text-[11px] text-slate-300 mr-0.5">表演節目：</span>
+                            {(
+                              [
+                                { key: 'random', label: '🎲 隨機' },
+                                { key: 'juggle', label: `${CLOWN_ACT_INFO.juggle.icon} ${CLOWN_ACT_INFO.juggle.name}` },
+                                { key: 'balloon', label: `${CLOWN_ACT_INFO.balloon.icon} ${CLOWN_ACT_INFO.balloon.name}` },
+                                { key: 'tumble', label: `${CLOWN_ACT_INFO.tumble.icon} ${CLOWN_ACT_INFO.tumble.name}` },
+                              ] as Array<{ key: ClownActSetting; label: string }>
+                            ).map((opt) => (
+                              <button
+                                key={opt.key}
+                                onClick={() => onSetClownAct(opt.key)}
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-bold border cursor-pointer ${
+                                  snapshot.clownAct === opt.key
+                                    ? 'bg-fuchsia-500/30 border-fuchsia-300 text-fuchsia-100'
+                                    : 'bg-white/5 border-white/15 text-slate-300 hover:bg-white/10'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
@@ -415,9 +443,15 @@ export const ManagementModal: React.FC<ManagementModalProps> = ({
                   <span>🐼 動物迷 {mood.animalFans}</span>
                   <span>🦖 恐龍迷 {mood.dinoFans}</span>
                   <span>❤️ 兩種都愛 {mood.bothFans}</span>
+                  {mood.families > 0 && (
+                    <>
+                      <span className="text-slate-500">|</span>
+                      <span>👨‍👩‍👧 親子團 {mood.families} 組（小朋友 {mood.kids} 位）</span>
+                    </>
+                  )}
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  動物迷大多去看動物，恐龍迷大多去看恐龍，看到最愛的會特別開心。又渴又餓又累的遊客心情會變差，心情太差會提早回家。
+                  動物迷大多去看動物，恐龍迷大多去看恐龍，看到最愛的會特別開心。親子團的小朋友半票，買東西每個人都買一份，但比較容易餓和累。又渴又餓又累的遊客心情會變差，心情太差會提早回家。
                 </div>
               </>
             )}

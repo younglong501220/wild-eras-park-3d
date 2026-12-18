@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { BookHeart, Crosshair, Trophy, X } from 'lucide-react';
-import { DIARY_TAGS, PARK_LEVELS, SEASONS, SEASON_ORDER, SEASON_SECONDS } from '../game/progression';
-import { GameSnapshot } from '../game/types';
+import { DIARY_TAGS, DiaryTag, PARK_LEVELS, SEASONS, SEASON_ORDER, SEASON_SECONDS } from '../game/progression';
+import { DiaryEntry, GameSnapshot } from '../game/types';
 
 type JournalTab = 'level' | 'achieve' | 'diary';
 
@@ -21,7 +21,7 @@ const Bar: React.FC<{ cur: number; need: number; tone?: string }> = ({ cur, need
   );
 };
 
-/** 園長手冊：園區等級、成就、動物日記 */
+/** 園長手冊：園區等級、成就、每日故事 */
 export const JournalModal: React.FC<JournalModalProps> = ({ open, snapshot, onClose, onFocus }) => {
   const [tab, setTab] = useState<JournalTab>('level');
   if (!open) return null;
@@ -35,8 +35,31 @@ export const JournalModal: React.FC<JournalModalProps> = ({ open, snapshot, onCl
   const tabs: { key: JournalTab; label: string }[] = [
     { key: 'level', label: '園區等級' },
     { key: 'achieve', label: `成就 ${p.achievementsDone}/${p.achievements.length}` },
-    { key: 'diary', label: '動物日記' },
+    { key: 'diary', label: '每日故事' },
   ];
+
+  // 把日記照天分組：新的一天在上面，同一天裡照時間先後排
+  const HIGHLIGHT_TAGS: DiaryTag[] = ['hatch', 'egg', 'birth', 'grow', 'arrive', 'party', 'visit', 'level', 'achieve'];
+  const dayMap = new Map<number, DiaryEntry[]>();
+  for (const d of p.diary) {
+    let list = dayMap.get(d.day);
+    if (!list) dayMap.set(d.day, (list = []));
+    list.push(d);
+  }
+  const storyDays = Array.from(dayMap.entries())
+    .sort((x, y) => y[0] - x[0])
+    .map(([day, list]) => {
+      const chrono = [...list].sort((x, y) => x.id - y.id);
+      const summary = chrono.find((d) => d.tag === 'day') ?? null;
+      const entries = chrono.filter((d) => d.tag !== 'day');
+      const highlights = HIGHLIGHT_TAGS.map((tag) => ({
+        tag,
+        icon: DIARY_TAGS[tag].icon,
+        label: DIARY_TAGS[tag].label,
+        n: entries.filter((d) => d.tag === tag).length,
+      })).filter((h) => h.n > 0);
+      return { day, summary, entries, highlights };
+    });
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3" onClick={onClose}>
@@ -199,37 +222,71 @@ export const JournalModal: React.FC<JournalModalProps> = ({ open, snapshot, onCl
           )}
 
           {tab === 'diary' && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {p.diary.length === 0 && (
                 <div className="text-xs text-slate-400 py-6 text-center">
-                  還沒有日記。動物搬進來、寶寶出生、恐龍蛋孵化、換季的時候都會記下來。
+                  還沒有故事。動物搬進來、寶寶出生、恐龍下蛋、小恐龍破殼、換季的時候都會記下來，每天結束時還會寫一則回顧。
                 </div>
               )}
-              {[...p.diary].reverse().map((d) => (
-                <div key={d.id} className="flex items-start gap-2 rounded-xl bg-white/5 border border-white/10 px-2.5 py-2">
-                  <div className="text-base leading-none pt-0.5" aria-hidden>
-                    {DIARY_TAGS[d.tag]?.icon ?? '📖'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[10px] text-slate-400">
-                      第 {d.day} 天 {d.clock} · {DIARY_TAGS[d.tag]?.label ?? ''}
+              {p.diary.length > 0 && (
+                <p className="text-[11px] text-slate-400">點每一天可以打開或收起來，看那一天發生了哪些事。</p>
+              )}
+              {storyDays.map((g, i) => (
+                <details
+                  key={g.day}
+                  open={i === 0}
+                  className="rounded-xl bg-white/5 border border-white/10 overflow-hidden"
+                >
+                  <summary className="list-none cursor-pointer px-3 py-2 flex items-center gap-2 hover:bg-white/5">
+                    <span className="font-extrabold text-sm text-amber-200 whitespace-nowrap">第 {g.day} 天</span>
+                    {g.day === p.parkDay && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-bold">今天</span>
+                    )}
+                    <span className="flex-1 flex flex-wrap gap-1 justify-end">
+                      {g.highlights.map((h) => (
+                        <span key={h.tag} className="text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-slate-200 whitespace-nowrap">
+                          {h.icon} {h.label} {h.n}
+                        </span>
+                      ))}
+                    </span>
+                  </summary>
+                  {g.summary && (
+                    <div className="mx-2 mb-1.5 rounded-lg bg-sky-500/10 border border-sky-400/25 px-2.5 py-1.5 text-[11px] text-sky-100 leading-relaxed">
+                      📅 {g.summary.text}
                     </div>
-                    <div className="text-xs text-slate-100 leading-relaxed">{d.text}</div>
-                  </div>
-                  {typeof d.gx === 'number' && typeof d.gz === 'number' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFocus(d.gx!, d.gz!);
-                        onClose();
-                      }}
-                      className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 cursor-pointer shrink-0"
-                      aria-label="到這個地方看看"
-                    >
-                      <Crosshair className="w-3.5 h-3.5" />
-                    </button>
                   )}
-                </div>
+                  <div className="px-2 pb-2 space-y-1.5">
+                    {g.entries.map((d) => (
+                      <div key={d.id} className="flex items-start gap-2 rounded-xl bg-black/20 border border-white/5 px-2.5 py-2">
+                        <div className="text-base leading-none pt-0.5" aria-hidden>
+                          {DIARY_TAGS[d.tag]?.icon ?? '📖'}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[10px] text-slate-400">
+                            {d.clock} · {DIARY_TAGS[d.tag]?.label ?? ''}
+                          </div>
+                          <div className="text-xs text-slate-100 leading-relaxed">{d.text}</div>
+                        </div>
+                        {typeof d.gx === 'number' && typeof d.gz === 'number' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onFocus(d.gx!, d.gz!);
+                              onClose();
+                            }}
+                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 cursor-pointer shrink-0"
+                            aria-label="到這個地方看看"
+                          >
+                            <Crosshair className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {g.entries.length === 0 && (
+                      <div className="text-[11px] text-slate-500 px-1">這一天很平靜，沒有特別的事。</div>
+                    )}
+                  </div>
+                </details>
               ))}
             </div>
           )}

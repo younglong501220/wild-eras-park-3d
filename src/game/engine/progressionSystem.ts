@@ -1,3 +1,4 @@
+import { applyDinoLook, updateBabyTag, dinoSizeScale, DinoStageKey, DINO_GROW_DAYS_DEFAULT, DINO_GROW_DAYS_MAX, DINO_GROW_DAYS_MIN, dinoGrowthPerSecond, formatGameTime, getDinoStage } from '../dinoLook';
 // 第三階段：繁殖與成長、恐龍蛋、園區等級、成就、四季、日記
 import * as THREE from 'three';
 
@@ -14,9 +15,11 @@ import {
   COLD_HATERS,
   COLD_LOVERS,
   DIARY_TAGS,
-  DINO_LAY_SECONDS,
+  DINO_LAY_DAYS,
   DiaryTag,
-  EGG_HATCH_SECONDS,
+  EGG_HATCH_DAYS_DEFAULT,
+  EGG_HATCH_DAYS_MAX,
+  EGG_HATCH_DAYS_MIN,
   EGG_PRICE_RATIO,
   MAX_CREATURES_FOR_BREEDING,
   MAX_DIARY_ENTRIES,
@@ -94,6 +97,41 @@ function createEggMesh(type: number): { group: THREE.Group; egg: THREE.Object3D 
     spot.lookAt(0, y, 0);
     egg.add(spot);
   }
+  // 裂縫：孵化到一半以後一條一條出現（在 updateEggs 裡控制）
+  const crackMat = new THREE.MeshBasicMaterial({ color: 0x3b2a1a });
+  const surface = (theta: number, y: number) => {
+    const r = 0.264 * Math.sqrt(Math.max(0, 1 - ((y - 0.33) / 0.345) ** 2)) + 0.004;
+    return new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r);
+  };
+  const makeCrack = (theta: number, y0: number, steps: number, len: number) => {
+    const crack = new THREE.Group();
+    let prev = surface(theta, y0);
+    for (let i = 1; i <= steps; i++) {
+      const pt = surface(theta + (i % 2 === 0 ? -0.12 : 0.12) + i * 0.04, y0 + (len * i) / steps);
+      const dir = pt.clone().sub(prev);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(dir.length() + 0.012, 0.016, 0.016), crackMat);
+      seg.position.copy(prev).add(pt).multiplyScalar(0.5);
+      seg.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.normalize());
+      crack.add(seg);
+      prev = pt;
+    }
+    crack.visible = false;
+    egg.add(crack);
+    return crack;
+  };
+  const cracks = [makeCrack(0.4, 0.3, 4, 0.2), makeCrack(2.6, 0.24, 5, 0.28), makeCrack(4.4, 0.36, 4, 0.22)];
+  egg.userData.cracks = cracks;
+  // 快破殼時，蛋殼頂端被頂起來一小片
+  const lid = new THREE.Mesh(
+    new THREE.SphereGeometry(0.272, 14, 5, 0, Math.PI * 2, 0, Math.PI * 0.27),
+    new THREE.MeshStandardMaterial({ color: shellColor, roughness: 0.45, side: THREE.DoubleSide })
+  );
+  lid.scale.set(1, 1.32, 1);
+  lid.position.set(0.03, 0.33 + 0.07, 0);
+  lid.rotation.z = -0.38;
+  lid.visible = false;
+  egg.add(lid);
+  egg.userData.lid = lid;
   group.add(egg);
   return { group, egg };
 }
@@ -126,6 +164,34 @@ export const progressionSystemMethods = {
     });
     if (this.diary.length > MAX_DIARY_ENTRIES) this.diary.length = MAX_DIARY_ENTRIES;
   },
+  /** 一天結束時寫一則回顧：遊客、收支、當天發生的大事 */
+  writeDaySummary(this: ParkEngine): void {
+    const today = this.diary.filter((d) => d.day === this.parkDay);
+    const count = (t: DiaryTag) => today.filter((d) => d.tag === t).length;
+    const net = Math.round(this.money - (this.dayStartMoney < 0 ? this.money : this.dayStartMoney));
+    const bits: string[] = [`來了 ${this.todayVisitors} 位遊客`, net >= 0 ? `淨賺 $${net}` : `支出比收入多 $${-net}`];
+    const hatch = count('hatch');
+    const egg = count('egg');
+    const birth = count('birth');
+    const grow = count('grow');
+    const party = count('party');
+    const visit = count('visit');
+    if (hatch) bits.push(`${hatch} 隻小恐龍破殼`);
+    if (egg) bits.push(`恐龍生了 ${egg} 顆蛋`);
+    if (birth) bits.push(`${birth} 隻動物寶寶出生`);
+    if (grow) bits.push(`寶寶長大了 ${grow} 次`);
+    if (party) bits.push(`辦了 ${party} 場慶祝`);
+    if (visit) bits.push('園長親自當遊客逛了一圈');
+    this.addDiary('day', `第 ${this.parkDay} 天結束：${bits.join('，')}。`);
+  },
+  setHatchDays(this: ParkEngine, days: number): void {
+    this.hatchDays = Math.max(EGG_HATCH_DAYS_MIN, Math.min(EGG_HATCH_DAYS_MAX, Math.round(days)));
+    this.emitSnapshot();
+  },
+  setGrowDays(this: ParkEngine, days: number): void {
+    this.growDays = Math.max(DINO_GROW_DAYS_MIN, Math.min(DINO_GROW_DAYS_MAX, Math.round(days)));
+    this.emitSnapshot();
+  },
   focusCameraOn(this: ParkEngine, gx: number, gz: number): void {
     if (this.cameraMode === 'first_person') this.setCameraMode('overview');
     const target = gridToWorld(gx, gz);
@@ -141,9 +207,14 @@ export const progressionSystemMethods = {
   // 每幀更新
   // ---------------------------------------------------------------------------
   updateProgression(this: ParkEngine, dt: number): void {
-    // 天數：時間繞過午夜就加一天
+    // 天數：時間繞過午夜就加一天，順便寫下這一天的回顧
+    if (this.dayStartMoney < 0) this.dayStartMoney = this.money;
     if (this.dayProgress < this.prevDayProgress - 0.5) {
+      this.writeDaySummary();
       this.parkDay++;
+      this.todayVisitors = 0;
+      this.dayStartMoney = this.money;
+      this.callbacks.onToast(`☀️ 經營第 ${this.parkDay} 天開始！昨天的故事寫在園長手冊的「每日故事」`, 'info');
     }
     this.prevDayProgress = this.dayProgress;
 
@@ -485,9 +556,9 @@ export const progressionSystemMethods = {
       return;
     }
     this.money -= price;
-    this.spawnEgg(cfg.id, gx, gz, 0, EGG_HATCH_SECONDS, false);
+    this.spawnEgg(cfg.id, gx, gz, 0, this.hatchDays * this.dayCycleDuration, false);
     this.addDiary('egg', `🥚 買了一顆${cfg.name}蛋，放進恐龍區孵化`, gx, gz);
-    this.callbacks.onToast(`買了一顆${cfg.name}蛋（-$${price}），大約 ${EGG_HATCH_SECONDS} 秒後孵化`, 'success');
+    this.callbacks.onToast(`買了一顆${cfg.name}蛋（-$${price}），大約 ${this.hatchDays} 天後孵化`, 'success');
     this.emitSnapshot();
   },
   spawnEgg(this: ParkEngine, type: number, gx: number, gz: number, elapsed: number, total: number, laid: boolean): EggEntity {
@@ -515,21 +586,35 @@ export const progressionSystemMethods = {
   describeEgg(this: ParkEngine, egg: EggEntity): void {
     const name = DINO_SPECIES[egg.type]?.name ?? '恐龍';
     const mult = SEASONS[this.season].hatchMult;
-    const left = Math.max(1, Math.ceil((egg.total - egg.elapsed) / mult));
+    const left = formatGameTime((egg.total - egg.elapsed) / mult, this.dayCycleDuration);
     const pct = Math.min(99, Math.floor((egg.elapsed / egg.total) * 100));
     this.callbacks.onToast(
-      `🥚 ${name}蛋${egg.laid ? '（恐龍自己生的）' : ''}：孵化 ${pct}%，大約還要 ${left} 秒`,
+      `🥚 ${name}蛋${egg.laid ? '（恐龍自己生的）' : ''}：孵化 ${pct}%，大約還要 ${left}（上方「育嬰室」可以看孵化過程）`,
       'info'
     );
   },
   updateEggs(this: ParkEngine, dt: number): void {
     if (this.eggs.length === 0) return;
     const mult = SEASONS[this.season].hatchMult;
+    const want = this.hatchDays * this.dayCycleDuration;
     for (const egg of [...this.eggs]) {
+      // 孵化天數或一天長度改了：照比例換算，已經孵到幾成不變
+      if (Math.abs(egg.total - want) > 0.5) {
+        egg.elapsed *= want / Math.max(1, egg.total);
+        egg.total = want;
+      }
       egg.elapsed += dt * mult;
       const p = egg.elapsed / egg.total;
-      const shake = p > 0.7 ? (p - 0.7) / 0.3 : 0;
+      const shake = p > 0.6 ? (p - 0.6) / 0.4 : 0;
       const t = performance.now() / 1000;
+      const cracks = egg.egg.userData.cracks as THREE.Object3D[] | undefined;
+      if (cracks) {
+        cracks[0].visible = p >= 0.6;
+        cracks[1].visible = p >= 0.72;
+        cracks[2].visible = p >= 0.85;
+        const lid = egg.egg.userData.lid as THREE.Object3D | undefined;
+        if (lid) lid.visible = p >= 0.85;
+      }
       egg.egg.rotation.z = Math.sin(t * (8 + shake * 10) + egg.id) * 0.18 * shake;
       egg.egg.rotation.x = Math.cos(t * 7 + egg.id) * 0.08 * shake;
       if (egg.elapsed >= egg.total) this.hatchEgg(egg);
@@ -540,6 +625,8 @@ export const progressionSystemMethods = {
     this.removeEgg(egg, false);
     if (!cfg) return;
     const dino = this.createDinoEntity(cfg, egg.gx, egg.gz, 0);
+    dino.bornDay = this.parkDay;
+    dino.mesh.userData.lookStage = 'hatchling';
     this.eggsHatched++;
     this.addDiary('hatch', `🐣 ${cfg.name}寶寶破殼而出！`, egg.gx, egg.gz);
     this.spawnPopup(dino.mesh.position, '🐣 破殼了！', 'shop');
@@ -581,7 +668,7 @@ export const progressionSystemMethods = {
         timer = Math.max(0, timer - step * 0.5);
       } else {
         timer += step * mult;
-        if (timer >= DINO_LAY_SECONDS) {
+        if (timer >= DINO_LAY_DAYS * this.dayCycleDuration) {
           timer = 0;
           this.layDinoEgg(fed[0]);
         }
@@ -606,23 +693,33 @@ export const progressionSystemMethods = {
     }
     if (options.length === 0) return;
     const spot = options[Math.floor(Math.random() * options.length)];
-    this.spawnEgg(parent.type, spot.gx, spot.gz, 0, EGG_HATCH_SECONDS, true);
+    this.spawnEgg(parent.type, spot.gx, spot.gz, 0, this.hatchDays * this.dayCycleDuration, true);
     this.addDiary('egg', `🥚 ${parent.config.name}在恐龍區生了一顆蛋`, spot.gx, spot.gz);
-    this.callbacks.onToast(`🥚 ${parent.config.name}生了一顆蛋！大約 ${EGG_HATCH_SECONDS} 秒後孵化`, 'success');
+    this.callbacks.onToast(`🥚 ${parent.config.name}生了一顆蛋！大約 ${this.hatchDays} 天後孵化`, 'success');
     this.emitSnapshot();
   },
   /** 恐龍寶寶長大（在 updateDinosaurs 每幀呼叫），回傳這一幀的成長量 */
   growDino(this: ParkEngine, d: DinoEntity, dt: number): void {
     if (d.growth < 100) {
-      const rate = d.growth < 80 ? 0.6 : 3.5;
-      d.growth = Math.min(100, d.growth + dt * rate);
+      d.growth = Math.min(100, d.growth + dt * dinoGrowthPerSecond(d.growth, this.growDays, this.dayCycleDuration));
     }
-    const target = 0.42 + 0.58 * Math.min(1, d.growth / 80);
+    const target = dinoSizeScale(d.growth);
     if (Math.abs(d.mesh.scale.x - target) > 0.002) d.mesh.scale.setScalar(target);
-    if (d.mesh.userData.wasBaby && d.growth >= 80) {
-      d.mesh.userData.wasBaby = false;
-      this.addDiary('grow', `🦖 ${d.config.name}寶寶長成大恐龍了！`, d.gx, d.gz);
-      this.callbacks.onToast(`🦖 ${d.config.name}寶寶長大了！`, 'success');
+    const lookModel = d.mesh.userData.lookModel as THREE.Object3D | undefined;
+    if (lookModel) applyDinoLook(lookModel, d.growth, d.id);
+    updateBabyTag(d.mesh, lookModel, d.config.name, d.growth);
+    // 成長階段改變時寫日記、跳提示
+    const stage = getDinoStage(d.growth);
+    const prev = d.mesh.userData.lookStage as DinoStageKey | undefined;
+    d.mesh.userData.lookStage = stage.key;
+    if (prev && prev !== stage.key) {
+      this.addDiary('grow', `${stage.icon} ${d.config.name}寶寶 #${d.id} 進入「${stage.name}」階段`, d.gx, d.gz);
+      this.spawnPopup(d.mesh.position, `${stage.icon} ${stage.name}`, 'shop');
+      if (stage.key === 'adult') {
+        this.callbacks.onToast(`🦖 ${d.config.name} #${d.id} 成年了！可以下蛋，也可以上競技場`, 'success');
+      } else if (stage.key === 'subadult') {
+        this.callbacks.onToast(`🦕 ${d.config.name} #${d.id} 快成年了，和大人一樣大了`, 'success');
+      }
     }
   },
 
@@ -743,6 +840,10 @@ export const progressionSystemMethods = {
       seasonElapsed: Math.round(this.seasonElapsed),
       seasonsSeen: Array.from(this.seasonsSeen),
       parkDay: this.parkDay,
+      hatchDays: this.hatchDays,
+      growDays: this.growDays,
+      todayVisitors: this.todayVisitors,
+      dayStartMoney: Math.round(this.dayStartMoney),
       diary: this.diary.slice(),
       eggs: this.eggs.map((e) => ({
         id: e.id,
@@ -776,6 +877,10 @@ export const progressionSystemMethods = {
     this.seasonsSeen = new Set<SeasonKey>([this.season]);
     if (Array.isArray(p.seasonsSeen)) for (const s of p.seasonsSeen) if (isSeasonKey(s)) this.seasonsSeen.add(s);
     this.parkDay = Math.max(1, Math.round(num(p.parkDay, 1)));
+    this.hatchDays = Math.max(EGG_HATCH_DAYS_MIN, Math.min(EGG_HATCH_DAYS_MAX, Math.round(num(p.hatchDays, EGG_HATCH_DAYS_DEFAULT))));
+    this.growDays = Math.max(DINO_GROW_DAYS_MIN, Math.min(DINO_GROW_DAYS_MAX, Math.round(num(p.growDays, DINO_GROW_DAYS_DEFAULT))));
+    this.todayVisitors = Math.max(0, Math.round(num(p.todayVisitors)));
+    this.dayStartMoney = num(p.dayStartMoney, -1);
     this.diary = Array.isArray(p.diary)
       ? p.diary
           .filter((d) => d && typeof d.text === 'string' && d.tag in DIARY_TAGS)
@@ -794,7 +899,7 @@ export const progressionSystemMethods = {
         if (!e || !DINO_SPECIES[e.type]) continue;
         if (!Number.isInteger(e.gx) || !Number.isInteger(e.gz) || zoneOf(e.gx) !== 'dino') continue;
         if (!this.isCellOwned(e.gx, e.gz) || this.grid[e.gx]?.[e.gz]) continue;
-        const total = Math.max(10, num(e.total, EGG_HATCH_SECONDS));
+        const total = Math.max(10, num(e.total, this.hatchDays * this.dayCycleDuration));
         this.spawnEgg(e.type, e.gx, e.gz, Math.max(0, Math.min(total - 1, num(e.elapsed))), total, !!e.laid);
       }
     }
@@ -812,6 +917,8 @@ export const progressionSystemMethods = {
     this.seasonElapsed = 0;
     this.seasonsSeen = new Set<SeasonKey>(['spring']);
     this.parkDay = 1;
+    this.todayVisitors = 0;
+    this.dayStartMoney = -1;
     this.diary = [];
     this.nextDiaryId = 1;
     this.paintedBiomes = new Set();

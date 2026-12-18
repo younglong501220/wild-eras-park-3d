@@ -207,7 +207,7 @@ export const ACHIEVEMENTS: AchievementConfig[] = [
   { id: 'level_4', name: '傳奇園長', icon: '👑', desc: '園區升到第 4 級「傳奇殿堂」', stat: 'level', need: 4, reward: 5000 },
 ];
 
-export type DiaryTag = 'birth' | 'hatch' | 'egg' | 'grow' | 'season' | 'level' | 'achieve' | 'arrive' | 'party';
+export type DiaryTag = 'birth' | 'hatch' | 'egg' | 'grow' | 'season' | 'level' | 'achieve' | 'arrive' | 'party' | 'day' | 'visit';
 
 export const DIARY_TAGS: Record<DiaryTag, { label: string; icon: string }> = {
   birth: { label: '誕生', icon: '🍼' },
@@ -219,18 +219,22 @@ export const DIARY_TAGS: Record<DiaryTag, { label: string; icon: string }> = {
   achieve: { label: '成就', icon: '🏆' },
   arrive: { label: '入住', icon: '🏠' },
   party: { label: '慶祝', icon: '🎉' },
+  day: { label: '一天回顧', icon: '📅' },
+  visit: { label: '我當遊客', icon: '🎟️' },
 };
 
-export const MAX_DIARY_ENTRIES = 60;
+export const MAX_DIARY_ENTRIES = 300;
 
 /** 恐龍蛋：買蛋價格是成年恐龍的幾成 */
 export const EGG_PRICE_RATIO = 0.45;
-/** 恐龍蛋基本孵化秒數 */
-export const EGG_HATCH_SECONDS = 75;
+/** 恐龍蛋孵化要幾天（遊戲裡的天，玩家可以在育嬰室調整） */
+export const EGG_HATCH_DAYS_DEFAULT = 2;
+export const EGG_HATCH_DAYS_MIN = 2;
+export const EGG_HATCH_DAYS_MAX = 20;
 /** 場上最多幾顆蛋 */
 export const MAX_EGGS = 4;
-/** 同種成年恐龍兩隻以上、吃飽時，多久下一顆蛋（秒） */
-export const DINO_LAY_SECONDS = 150;
+/** 同種成年恐龍兩隻以上、吃飽時，多久下一顆蛋（遊戲裡的天） */
+export const DINO_LAY_DAYS = 1.5;
 /** 動物同欄一公一母，多久生一隻寶寶（秒） */
 export const ANIMAL_BREED_SECONDS = 120;
 /** 同一欄同種最多幾隻（含寶寶） */

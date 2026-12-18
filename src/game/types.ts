@@ -113,6 +113,8 @@ export interface DinoEntity {
   totalRevenue: number;
   growth: number; // 0-100 (100 = 已成長可出戰競技場)
   arenaWins: number;
+  /** 在園區第幾天破殼（買來的成年恐龍沒有） */
+  bornDay?: number;
   mixer?: THREE.AnimationMixer;
   animActions?: DinoAnimActions;
   activeAction?: THREE.AnimationAction | null;
@@ -188,10 +190,16 @@ export interface AnimalSnapshot {
   breedHint: string;
 }
 
+/** 小丑表演節目 */
+export type ClownAct = 'juggle' | 'balloon' | 'tumble';
+export type ClownActSetting = 'random' | ClownAct;
+
 export interface VisitorEntity {
   id: number;
   mesh: THREE.Group;
-  state: 'entering' | 'walking' | 'viewing' | 'seeking_facility' | 'using_facility' | 'leaving';
+  state: 'entering' | 'walking' | 'viewing' | 'seeking_facility' | 'using_facility' | 'watching_show' | 'leaving';
+  /** 正在圍觀哪一位小丑表演員 */
+  watchingStaffId?: number | null;
   path: THREE.Vector3[];
   targetDinoId: number | null;
   targetAnimalId: number | null;
@@ -223,6 +231,9 @@ export interface VisitorMoodSnapshot {
   bothFans: number;
   /** 最近遊客最常抱怨或稱讚的一件事 */
   topThought: string;
+  /** 親子團：幾組、幾位小朋友 */
+  families: number;
+  kids: number;
 }
 
 export interface StaffEntity {
@@ -243,6 +254,12 @@ export interface StaffEntity {
   performNext?: boolean;
   /** 表演員：下一次收打賞的倒數 */
   tipTimer?: number;
+  /** 小丑這一場演什麼 */
+  act?: ClownAct;
+  /** 這一場表演總長（秒） */
+  actDuration?: number;
+  /** 氣球狗已經送出去了 */
+  actGiftDone?: boolean;
   speed: number;
   animPhase: number;
 }
@@ -283,6 +300,8 @@ export interface DinoSnapshot {
   arenaWins: number;
   gx: number;
   gz: number;
+  /** 在園區第幾天破殼（買來的成年恐龍沒有） */
+  bornDay?: number;
 }
 
 export type TimeMode = 'auto' | 'morning' | 'afternoon' | 'dusk' | 'night';
@@ -343,6 +362,8 @@ export interface GameSnapshot {
   cleanlinessRating: number;
   feedStock: number;
   autoBuyFeed: boolean;
+  /** 小丑表演節目：隨機或固定一種 */
+  clownAct: ClownActSetting;
   litterCount: number;
   fenceCount: number;
   facilityCounts: Record<FacilityKey, number>;
@@ -390,6 +411,40 @@ export interface GameSnapshot {
   celebration: CelebrationSnapshot;
   /** 遊客心情和喜好 */
   visitorMood: VisitorMoodSnapshot;
+  /** 玩家自己當遊客（第一人稱）時的心情、任務、身邊可以互動的東西 */
+  playerVisit: PlayerVisitSnapshot;
+}
+
+export type VisitTaskKey = 'animals' | 'dino' | 'baby' | 'shop' | 'show' | 'photo' | 'greet';
+
+export interface VisitTaskSnapshot {
+  key: VisitTaskKey;
+  icon: string;
+  label: string;
+  cur: number;
+  need: number;
+  /** 園裡有沒有這個東西可以做（沒有就不算進任務） */
+  available: boolean;
+  hint: string;
+}
+
+export type PlayerNearbyKind = 'animal' | 'dino' | 'baby' | 'shop' | 'show' | 'clown' | 'visitor';
+
+export interface PlayerNearby {
+  kind: PlayerNearbyKind;
+  icon: string;
+  label: string;
+}
+
+export interface PlayerVisitSnapshot {
+  active: boolean;
+  happy: number;
+  tasks: VisitTaskSnapshot[];
+  nearby: PlayerNearby | null;
+  done: boolean;
+  doneCount: number;
+  totalCount: number;
+  reward: number;
 }
 
 export interface DiaryEntry {
@@ -452,6 +507,12 @@ export interface ProgressSnapshot {
   seasonElapsed: number;
   seasonsSeen: SeasonKey[];
   parkDay: number;
+  /** 孵蛋要幾天 */
+  hatchDays: number;
+  /** 小恐龍長大要幾天 */
+  growDays: number;
+  todayVisitors: number;
+  dayStartMoney: number;
   diary: DiaryEntry[];
   eggs: EggSnapshot[];
   paintedBiomes: string[];

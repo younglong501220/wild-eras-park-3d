@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { STARTING_PLOTS } from './land';
+import { SkyTraffic } from './skyTraffic';
 import { BASE_UNLOCKED_SPECIES_IDS, CELL_SIZE, CYCLE_DURATION, DEFAULT_DAY_CYCLE_SECONDS, DEFAULT_PARK_NAME, DEFAULT_SOUND_VOLUME, DEFAULT_TICKET_PRICE, DEFAULT_WEATHER_STAGE_SECONDS, GRID_SIZE, START_FEED, START_MONEY } from './config';
 import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { AnimalEntity, AnalyticsPoint, DiaryEntry, EggEntity, CameraMode, DinoEntity, FacilityKey, FinancialSummary, GameSnapshot, GridCellObject, GridCellSave, LitterEntity, StaffEntity, TechId, TimeMode, ToolMode, WeatherMode, WeatherType } from './types';
+import { ClownActSetting, AnimalEntity, AnalyticsPoint, DiaryEntry, EggEntity, CameraMode, DinoEntity, FacilityKey, FinancialSummary, GameSnapshot, GridCellObject, GridCellSave, LitterEntity, StaffEntity, TechId, TimeMode, ToolMode, WeatherMode, WeatherType } from './types';
 import { GateSignageHandle } from './worldBuilder';
 import { ParkSoundEffects } from './soundEffects';
 import { Visitor } from './Visitor';
@@ -26,6 +27,7 @@ import { landSystemMethods, type LandSystemMethods } from './engine/landSystem';
 import { animalSystemMethods, type AnimalSystemMethods } from './engine/animalSystem';
 import { progressionSystemMethods, type ProgressionSystemMethods } from './engine/progressionSystem';
 import { celebrationSystemMethods, type CelebrationSystemMethods, type CelebrationFx } from './engine/celebrationSystem';
+import { createPlayerVisitState, playerVisitMethods, type PlayerVisitMethods, type PlayerVisitState } from './engine/playerVisit';
 import type { CelebrationKind } from './celebration';
 import type { AnimalKind, BiomeKey } from './animals/animalSpecies';
 import type { SeasonKey } from './progression';
@@ -48,7 +50,15 @@ export class ParkEngine {
   moonMesh!: THREE.Mesh;
   sunMesh!: THREE.Mesh;
   starField!: THREE.Points;
-  starMaterial!: THREE.PointsMaterial;
+  starMaterial!: THREE.ShaderMaterial;
+  starPivot!: THREE.Group;
+  skyTraffic!: SkyTraffic;
+  meteor!: THREE.Mesh;
+  meteorVel = new THREE.Vector3();
+  meteorLife = 0;
+  meteorDuration = 1;
+  meteorTimer = 20;
+  skyTime = 0;
   moonTexture!: THREE.CanvasTexture;
 
   grassTileMeshes: THREE.Mesh[] = [];
@@ -76,6 +86,7 @@ export class ParkEngine {
   money = START_MONEY;
   feedStock = START_FEED;
   autoBuyFeed = true;
+  clownAct: ClownActSetting = 'random';
   activeTool: ToolMode = 'inspect';
   selectedDinoType = 1;
   selectedFacilityKey: FacilityKey = 'drink';
@@ -151,6 +162,14 @@ export class ParkEngine {
   seasonElapsed = 0;
   seasonsSeen = new Set<SeasonKey>(['spring']);
   parkDay = 1;
+  /** 孵蛋要幾天、小恐龍長大要幾天（玩家可以調整） */
+  hatchDays = 2;
+  growDays = 6;
+  /** 今天進來幾位遊客、今天一開始有多少錢（做一天回顧用） */
+  todayVisitors = 0;
+  dayStartMoney = -1;
+  /** 玩家自己當遊客的這一趟 */
+  playerVisit: PlayerVisitState = createPlayerVisitState();
   prevDayProgress = 0.34;
   diary: DiaryEntry[] = [];
   nextDiaryId = 1;
@@ -277,6 +296,8 @@ export class ParkEngine {
 
     // Celestial Objects: Rotating Moon Mesh, Sun Mesh & Starfield
     this.buildCelestialSky();
+    // 白天偶爾飛過的鳥群和飛機
+    this.skyTraffic = new SkyTraffic(this.scene);
 
     // Weather Particle System (Sunny / Rainy / Foggy)
     this.weatherSystem = new WeatherSystem(this.scene, this.isSoftwareGl);
@@ -343,6 +364,9 @@ export class ParkEngine {
     this.moonTexture.dispose();
     this.starMaterial.dispose();
     this.starField.geometry.dispose();
+    this.meteor.geometry.dispose();
+    this.skyTraffic.dispose();
+    (this.meteor.material as THREE.Material).dispose();
     this.gateSignage?.dispose();
     if (this.envMap) this.envMap.dispose();
     this.renderer.dispose();
@@ -359,6 +383,10 @@ export class ParkEngine {
     const key = e.key.toLowerCase();
     if (key === 'escape') {
       this.setCameraMode('overview');
+      return;
+    }
+    if (key === 'e') {
+      if (!e.repeat) this.playerInteract();
       return;
     }
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
@@ -550,6 +578,7 @@ export class ParkEngine {
 
       if (this.cameraMode === 'first_person') {
         this.updateFirstPersonCamera(dt);
+        this.updatePlayerVisit(dt);
       } else {
         this.controls.update();
         this.clampOverviewTarget();
@@ -623,6 +652,6 @@ export class ParkEngine {
 }
 
 // 方法依功能分在 src/game/engine/ 各檔，這裡併回同一個類別。
-export interface ParkEngine extends PersistenceMethods, VisitorSystemMethods, SceneSetupMethods, CameraControlMethods, ResearchArenaMethods, SettingsMethods, StaffSystemMethods, DinoSystemMethods, DayWeatherMethods, GridInputMethods, EconomyMethods, LandSystemMethods, AnimalSystemMethods, ProgressionSystemMethods, CelebrationSystemMethods {}
+export interface ParkEngine extends PersistenceMethods, VisitorSystemMethods, SceneSetupMethods, CameraControlMethods, ResearchArenaMethods, SettingsMethods, StaffSystemMethods, DinoSystemMethods, DayWeatherMethods, GridInputMethods, EconomyMethods, LandSystemMethods, AnimalSystemMethods, ProgressionSystemMethods, CelebrationSystemMethods, PlayerVisitMethods {}
 
-Object.assign(ParkEngine.prototype, persistenceMethods, visitorSystemMethods, sceneSetupMethods, cameraControlMethods, researchArenaMethods, settingsMethods, staffSystemMethods, dinoSystemMethods, dayWeatherMethods, gridInputMethods, economyMethods, landSystemMethods, animalSystemMethods, progressionSystemMethods, celebrationSystemMethods);
+Object.assign(ParkEngine.prototype, persistenceMethods, visitorSystemMethods, sceneSetupMethods, cameraControlMethods, researchArenaMethods, settingsMethods, staffSystemMethods, dinoSystemMethods, dayWeatherMethods, gridInputMethods, economyMethods, landSystemMethods, animalSystemMethods, progressionSystemMethods, celebrationSystemMethods, playerVisitMethods);

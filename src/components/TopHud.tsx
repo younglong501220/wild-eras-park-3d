@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  Egg,
   HelpCircle,
   Clock,
   CloudFog,
@@ -34,6 +35,7 @@ interface TopHudProps {
   onOpenManagement: () => void;
   onOpenJournal: () => void;
   onOpenGuide: () => void;
+  onOpenNursery: () => void;
   onOpenShowcase: () => void;
   onOpenGateSettings: () => void;
   onResetCamera: () => void;
@@ -78,6 +80,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   onOpenManagement,
   onOpenJournal,
   onOpenGuide,
+  onOpenNursery,
   onOpenShowcase,
   onOpenGateSettings,
   onResetCamera,
@@ -138,6 +141,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         : CloudFog;
   const levelInfo = PARK_LEVELS[snapshot.progress.level - 1] ?? PARK_LEVELS[0];
   const seasonInfo = SEASONS[snapshot.progress.season] ?? SEASONS.spring;
+  const nurseryCount = snapshot.progress.eggs.length + snapshot.dinosaurs.filter((d) => d.growth < 100).length;
 
   const VolumeIcon =
     snapshot.soundMuted || snapshot.soundVolume === 0
@@ -173,7 +177,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         {/* 手機上：園長手冊的小按鈕（大螢幕在右邊） */}
         <button
           onClick={onOpenJournal}
-          title="園長手冊：園區等級、成就、動物日記"
+          title="園長手冊：園區等級、成就、每日故事"
           className="sm:hidden flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-400/45 text-rose-100 text-xs font-bold whitespace-nowrap cursor-pointer"
         >
           {levelInfo.icon}Lv{snapshot.progress.level} {seasonInfo.icon}
@@ -238,7 +242,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         {/* 園長手冊：等級、季節、成就 */}
         <button
           onClick={onOpenJournal}
-          title="園長手冊：園區等級、成就、動物日記"
+          title="園長手冊：園區等級、成就、每日故事"
           className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/45 text-rose-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <span>
@@ -261,6 +265,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             title="調整晝夜循環與時段"
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/45 text-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
+            <span className="text-amber-200">第 {snapshot.progress.parkDay} 天</span>
             <PhaseIcon className={`w-3.5 h-3.5 ${phaseInfo.colorClass}`} />
             <span className={phaseInfo.colorClass}>{phaseInfo.label}</span>
             <span className="font-mono-num text-slate-200">{snapshot.clockLabel}</span>
@@ -411,6 +416,21 @@ export const TopHud: React.FC<TopHudProps> = ({
         >
           <BookOpen className="w-3.5 h-3.5" />
           <span>恐龍展示</span>
+        </button>
+
+        {/* 恐龍育嬰室：蛋孵化和寶寶長大 */}
+        <button
+          onClick={onOpenNursery}
+          title="恐龍育嬰室：看蛋孵化、寶寶長大的過程和外型"
+          className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-pink-500/20 hover:bg-pink-500/35 border border-pink-400/50 text-pink-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Egg className="w-3.5 h-3.5" />
+          <span>育嬰室</span>
+          {nurseryCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-pink-500 text-white text-[10px] leading-4 text-center font-mono-num">
+              {nurseryCount}
+            </span>
+          )}
         </button>
 
         <button

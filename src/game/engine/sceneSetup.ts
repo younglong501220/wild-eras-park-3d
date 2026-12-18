@@ -214,29 +214,200 @@ export const sceneSetupMethods = {
     );
     this.scene.add(this.sunMesh);
 
-    // Night starfield dome
-    const starCount = 220;
-    const positions = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      const theta = ((i * 137.5) % 360) * (Math.PI / 180);
-      const phi = Math.acos(0.18 + ((i * 29) % 80) / 100);
-      const rad = 74;
-      positions[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = rad * Math.cos(phi) + 4;
-      positions[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+    // 夜空：隨機分布的星星（有大有小、有亮有暗、顏色略有不同、各自閃爍），加一條淡淡的銀河
+    const rand = (() => {
+      let a = 20261218;
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    })();
+    const STAR_TINTS = [0xffffff, 0xffffff, 0xe0ecff, 0xcfe0ff, 0xfff4d6, 0xffe2b8, 0xffd0c4];
+    const mainCount = 560;
+    const bandCount = 320;
+    const total = mainCount + bandCount;
+    const positions = new Float32Array(total * 3);
+    const colors = new Float32Array(total * 3);
+    const sizes = new Float32Array(total);
+    const twinkle = new Float32Array(total * 2);
+    const rad = 74;
+    const tmpColor = new THREE.Color();
+    // 銀河：沿著一個傾斜的大圓分布
+    const bandNormal = new THREE.Vector3(0.35, 0.55, 0.76).normalize();
+    const bandU = new THREE.Vector3(0, 1, 0).cross(bandNormal).normalize();
+    const bandV = bandNormal.clone().cross(bandU).normalize();
+    const dir = new THREE.Vector3();
+    for (let i = 0; i < total; i++) {
+      if (i < mainCount) {
+        // 均勻分布在天空（只放地平線以上一點）
+        const y = 0.04 + rand() * 0.96;
+        const ang = rand() * Math.PI * 2;
+        const r = Math.sqrt(1 - y * y);
+        dir.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      } else {
+        let tries = 0;
+        do {
+          const ang = rand() * Math.PI * 2;
+          const off = (rand() + rand() + rand() - 1.5) * 0.16;
+          dir.copy(bandU).multiplyScalar(Math.cos(ang)).addScaledVector(bandV, Math.sin(ang)).addScaledVector(bandNormal, off).normalize();
+          tries++;
+        } while (dir.y < 0.04 && tries < 8);
+        if (dir.y < 0.04) dir.y = 0.04 + rand() * 0.3;
+        dir.normalize();
+      }
+      positions[i * 3] = dir.x * rad;
+      positions[i * 3 + 1] = dir.y * rad + 4;
+      positions[i * 3 + 2] = dir.z * rad;
+      const roll = rand();
+      const isBand = i >= mainCount;
+      sizes[i] = isBand
+        ? 1.4 + rand() * 1.2
+        : roll < 0.7
+          ? 1.9 + rand() * 1.3
+          : roll < 0.95
+            ? 3.2 + rand() * 1.4
+            : 4.8 + rand() * 2.2;
+      tmpColor.setHex(STAR_TINTS[Math.floor(rand() * STAR_TINTS.length)]);
+      const bright = isBand ? 0.35 + rand() * 0.3 : 0.55 + rand() * 0.45;
+      colors[i * 3] = tmpColor.r * bright;
+      colors[i * 3 + 1] = tmpColor.g * bright;
+      colors[i * 3 + 2] = tmpColor.b * bright;
+      twinkle[i * 2] = 0.12 + rand() * 0.45; // 閃爍速度（很慢）
+      twinkle[i * 2 + 1] = rand() * Math.PI * 2; // 起始相位
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    this.starMaterial = new THREE.PointsMaterial({
-      color: 0xf8fafc,
-      size: 0.85,
+    starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    starGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    starGeo.setAttribute('aTwinkle', new THREE.BufferAttribute(twinkle, 2));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this.starMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uOpacity: { value: 0 },
+        uPixelRatio: { value: pixelRatio },
+      },
+      vertexShader: `
+        attribute float aSize;
+        attribute vec2 aTwinkle;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vTw;
+        void main() {
+          vColor = color;
+          float tw = 0.7 + 0.3 * sin(uTime * aTwinkle.x + aTwinkle.y);
+          tw *= 0.9 + 0.1 * sin(uTime * aTwinkle.x * 1.6 + aTwinkle.y * 1.7);
+          vTw = tw;
+          gl_PointSize = aSize * uPixelRatio * (0.75 + 0.35 * tw);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        varying vec3 vColor;
+        varying float vTw;
+        void main() {
+          vec2 c = gl_PointCoord - 0.5;
+          float d = length(c);
+          float core = smoothstep(0.22, 0.0, d);
+          float glow = smoothstep(0.5, 0.0, d);
+          float a = clamp(core + glow * glow * 0.6, 0.0, 1.0);
+          gl_FragColor = vec4(vColor * (0.7 + 0.6 * vTw), a * uOpacity * vTw);
+        }
+      `,
+      vertexColors: true,
       transparent: true,
-      opacity: 0,
-      fog: false,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
     });
     this.starField = new THREE.Points(starGeo, this.starMaterial);
-    this.scene.add(this.starField);
+    this.starField.frustumCulled = false;
+    const starMat = this.starMaterial;
+    this.starField.onBeforeRender = () => {
+      starMat.uniforms.uOpacity.value = starMat.opacity;
+    };
+    // 星空繞著傾斜的軸慢慢轉（像真的北極星方向），不是整片平平地轉
+    this.starPivot = new THREE.Group();
+    this.starPivot.rotation.set(0.42, 0, 0.18);
+    this.starPivot.add(this.starField);
+    this.scene.add(this.starPivot);
+
+    // 流星：偶爾劃過天空
+    const meteorGeo = new THREE.PlaneGeometry(7, 0.16);
+    meteorGeo.translate(-3.5, 0, 0);
+    const meteorColors = new Float32Array(meteorGeo.attributes.position.count * 3);
+    const mp = meteorGeo.attributes.position;
+    for (let i = 0; i < mp.count; i++) {
+      const k = 1 + mp.getX(i) / 7; // 頭亮、尾巴淡
+      meteorColors[i * 3] = k;
+      meteorColors[i * 3 + 1] = k;
+      meteorColors[i * 3 + 2] = k;
+    }
+    meteorGeo.setAttribute('color', new THREE.BufferAttribute(meteorColors, 3));
+    this.meteor = new THREE.Mesh(
+      meteorGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        fog: false,
+      })
+    );
+    this.meteor.visible = false;
+    this.meteor.frustumCulled = false;
+    this.scene.add(this.meteor);
+  },
+  /** 每幀：星星閃爍、星空慢慢轉、偶爾一顆流星 */
+  updateStarSky(this: ParkEngine, dt: number): void {
+    this.skyTime += dt;
+    this.starMaterial.uniforms.uTime.value = this.skyTime;
+    this.starPivot.rotation.y += dt * 0.0015;
+
+    const meteorMat = this.meteor.material as THREE.MeshBasicMaterial;
+    if (this.meteorLife > 0) {
+      this.meteorLife -= dt;
+      const t = 1 - this.meteorLife / this.meteorDuration;
+      this.meteor.position.addScaledVector(this.meteorVel, dt);
+      meteorMat.opacity = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * this.starMaterial.opacity;
+      // 面向鏡頭，長邊對著飛行方向
+      const zAxis = this.camera.position.clone().sub(this.meteor.position).normalize();
+      const xAxis = this.meteorVel.clone().addScaledVector(zAxis, -this.meteorVel.dot(zAxis)).normalize();
+      const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis);
+      this.meteor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+      if (this.meteorLife <= 0) {
+        this.meteor.visible = false;
+        meteorMat.opacity = 0;
+      }
+      return;
+    }
+    if (!this.starField.visible || this.starMaterial.opacity < 0.35) return;
+    this.meteorTimer -= dt;
+    if (this.meteorTimer > 0) return;
+    this.meteorTimer = 30 + Math.random() * 45;
+    // 在天空高處隨機找一點，往斜下方劃過
+    const ang = Math.random() * Math.PI * 2;
+    const elev = 0.35 + Math.random() * 0.45;
+    const r = 70;
+    const start = new THREE.Vector3(
+      Math.cos(ang) * Math.cos(elev) * r,
+      Math.sin(elev) * r + 4,
+      Math.sin(ang) * Math.cos(elev) * r
+    );
+    const side = new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
+    this.meteorVel.copy(side).multiplyScalar(26 + Math.random() * 14).add(new THREE.Vector3(0, -(9 + Math.random() * 8), 0));
+    this.meteor.position.copy(start);
+    this.meteorDuration = 0.75 + Math.random() * 0.5;
+    this.meteorLife = this.meteorDuration;
+    this.meteor.visible = true;
   },
 };
 

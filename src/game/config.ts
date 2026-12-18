@@ -428,13 +428,20 @@ export const STAFF_CONFIGS: Record<StaffRole, StaffRoleConfig> = {
   },
   performer: {
     role: 'performer',
-    name: '表演員',
+    name: '小丑表演員',
     hireCost: 260,
     wagePerCycle: 60,
     colorHex: '#d946ef',
     shirtColor: 0xc026d3,
-    desc: '走到遊客多的地方表演拋球雜耍，遊客會圍觀打賞，滿意度提高。',
+    desc: '走到遊客多的地方表演拋球、氣球狗或翻跟斗，附近遊客會圍過來看、拍手、打賞。',
   },
+};
+
+/** 小丑表演的三種節目 */
+export const CLOWN_ACT_INFO: Record<'juggle' | 'balloon' | 'tumble', { name: string; icon: string; duration: number }> = {
+  juggle: { name: '拋球', icon: '🤹', duration: 12 },
+  balloon: { name: '氣球狗', icon: '🎈', duration: 12 },
+  tumble: { name: '翻跟斗', icon: '🤸', duration: 11 },
 };
 
 export const BASE_UNLOCKED_SPECIES_IDS: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 10];

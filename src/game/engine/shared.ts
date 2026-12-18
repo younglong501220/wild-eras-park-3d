@@ -43,7 +43,7 @@ export interface EngineCallbacks {
   onOpenArena?: () => void;
   onSelectAnimal?: (animalId: number) => void;
   onCelebrate?: (c: Celebration) => void;
-  onFloatingText: (screenX: number, screenY: number, text: string, variant: 'ticket' | 'shop') => void;
+  onFloatingText: (screenX: number, screenY: number, text: string, variant: 'ticket' | 'shop' | 'chat') => void;
 }
 
 export type VisitorInteractionEvent =
@@ -77,7 +77,7 @@ export interface ActivePopup {
   id: number;
   worldPos: THREE.Vector3;
   text: string;
-  variant: 'ticket' | 'shop';
+  variant: 'ticket' | 'shop' | 'chat';
   age: number;
   duration: number;
 }

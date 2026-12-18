@@ -55,7 +55,7 @@ export const persistenceMethods = {
     this.resetProgress();
 
     // Clear visitors, staff, litter
-    for (const v of this.visitors) this.scene.remove(v.mesh);
+    for (const v of this.visitors) this.removeVisitorMeshes(v);
     this.visitors = [];
     for (const s of this.staff) this.scene.remove(s.mesh);
     this.staff = [];
@@ -70,6 +70,7 @@ export const persistenceMethods = {
     this.money = START_MONEY;
     this.feedStock = START_FEED;
     this.autoBuyFeed = true;
+    this.clownAct = 'random';
     this.activeTool = 'inspect';
     this.selectedDinoType = 1;
     this.selectedFacilityKey = 'drink';
@@ -131,6 +132,9 @@ export const persistenceMethods = {
       }
       if (typeof saved.autoBuyFeed === 'boolean') {
         this.autoBuyFeed = saved.autoBuyFeed;
+      }
+      if (saved.clownAct === 'random' || saved.clownAct === 'juggle' || saved.clownAct === 'balloon' || saved.clownAct === 'tumble') {
+        this.clownAct = saved.clownAct;
       }
       if (saved.activeTool) this.activeTool = saved.activeTool;
       if (typeof saved.selectedDinoType === 'number' && DINO_SPECIES[saved.selectedDinoType]) {
@@ -309,6 +313,7 @@ export const persistenceMethods = {
           totalRevenue: typeof dSnap.totalRevenue === 'number' ? dSnap.totalRevenue : 0,
           growth: typeof dSnap.growth === 'number' ? Math.max(0, Math.min(100, dSnap.growth)) : 100,
           arenaWins: typeof dSnap.arenaWins === 'number' ? dSnap.arenaWins : 0,
+          bornDay: typeof dSnap.bornDay === 'number' ? dSnap.bornDay : undefined,
           activeAction: null,
           stepPhase: 0,
           vocalCooldown: 2.5 + Math.random() * 5,

@@ -321,7 +321,7 @@ function createRealisticHuman(opts: HumanAppearance): {
 
 export function createVisitorMesh(): THREE.Group {
   const styles: HumanAppearance['hairStyle'][] = ['short', 'bob', 'bun', 'cap'];
-  const { group } = createRealisticHuman({
+  const { group, armR } = createRealisticHuman({
     skinColor: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)],
     hairColor: HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)],
     shirtColor: VISITOR_COLORS[Math.floor(Math.random() * VISITOR_COLORS.length)],
@@ -330,6 +330,48 @@ export function createVisitorMesh(): THREE.Group {
     hairStyle: styles[Math.floor(Math.random() * styles.length)],
     scale: 0.94 + Math.random() * 0.1,
   });
+  // 拍照用的手機和閃光，平常藏起來
+  const phone = boxPart(0.075, 0.13, 0.014, 0x111827, 0, -0.4, 0.05, 0.3, 0.4);
+  phone.visible = false;
+  const flash = new THREE.Mesh(
+    new THREE.SphereGeometry(0.06, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false })
+  );
+  flash.position.set(0, -0.36, 0.08);
+  flash.visible = false;
+  armR.add(phone, flash);
+  group.userData.phone = phone;
+  group.userData.flash = flash;
+  return group;
+}
+
+const KID_COLORS = [0xf43f5e, 0xfb923c, 0xfacc15, 0x4ade80, 0x38bdf8, 0xa78bfa, 0xf472b6];
+const BALLOON_COLORS = [0xef4444, 0xfacc15, 0x3b82f6, 0xec4899, 0x22c55e, 0xa855f7];
+
+/** 親子團的小朋友：比較矮、頭比較大，有的手上拿著氣球 */
+export function createChildMesh(): THREE.Group {
+  const styles: HumanAppearance['hairStyle'][] = ['short', 'bob', 'bun', 'cap'];
+  const { group, headGroup, armR } = createRealisticHuman({
+    skinColor: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)],
+    hairColor: HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)],
+    shirtColor: KID_COLORS[Math.floor(Math.random() * KID_COLORS.length)],
+    pantsColor: PANTS_COLORS[Math.floor(Math.random() * PANTS_COLORS.length)],
+    shoeColor: KID_COLORS[Math.floor(Math.random() * KID_COLORS.length)],
+    hairStyle: styles[Math.floor(Math.random() * styles.length)],
+    scale: 0.55 + Math.random() * 0.08,
+  });
+  headGroup.scale.setScalar(1.32);
+  if (Math.random() < 0.45) {
+    const color = BALLOON_COLORS[Math.floor(Math.random() * BALLOON_COLORS.length)];
+    const string = cylPart(0.006, 0.006, 0.9, 0xe2e8f0, 0, 0.05, 0.02, 0.8, 0, 6);
+    const balloon = spherePart(0.17, color, 0, 0.62, 0.02, 0.9, 1.1, 0.9, 0.35, 0.05);
+    const balloonGroup = new THREE.Group();
+    balloonGroup.position.set(0, -0.36, 0.02);
+    balloonGroup.add(string, balloon);
+    armR.add(balloonGroup);
+    group.userData.balloon = balloonGroup;
+  }
+  group.userData.isChild = true;
   return group;
 }
 
@@ -363,7 +405,33 @@ export function createStaffMesh(role: StaffRole): THREE.Group {
     // Feed bucket in left hand
     armL.add(cylPart(0.11, 0.085, 0.2, 0xf97316, -0.02, -0.44, 0.04, 0.45, 0.25, 12));
   } else if (role === 'performer') {
-    // 表演員：彩色小丑帽、領結、三顆拋接球
+    // 小丑表演員：紅鼻子、彩色爆炸頭、小丑帽、領結、三顆拋接球
+    headGroup.add(spherePart(0.032, 0xef4444, 0, 0.0, 0.125, 1, 1, 1, 0.3, 0.1));
+    [0xf43f5e, 0xf59e0b, 0x22c55e, 0x3b82f6, 0xa855f7].forEach((c, i) => {
+      const side = i % 2 === 0 ? 1 : -1;
+      const k = Math.floor(i / 2);
+      headGroup.add(spherePart(0.07, c, side * (0.12 + k * 0.03), 0.02 + k * 0.07, -0.03, 1, 1, 1, 0.8, 0));
+    });
+    // 氣球狗：平常藏起來，表演時慢慢做出來
+    const dog = new THREE.Group();
+    const pink = 0xf472b6;
+    const seg = (x: number, y: number, z: number, sx: number, sy: number, sz: number) =>
+      spherePart(0.1, pink, x, y, z, sx, sy, sz, 0.25, 0.05);
+    dog.add(seg(0, 0, 0, 1.6, 0.7, 0.7)); // 身體
+    dog.add(seg(0.2, 0.12, 0, 0.7, 0.7, 0.7)); // 頭
+    dog.add(seg(0.28, 0.1, 0, 0.9, 0.45, 0.45)); // 嘴巴
+    dog.add(seg(0.17, 0.24, 0.05, 0.4, 0.9, 0.4)); // 耳朵
+    dog.add(seg(0.17, 0.24, -0.05, 0.4, 0.9, 0.4));
+    dog.add(seg(0.12, -0.11, 0.05, 0.4, 0.8, 0.4)); // 腳
+    dog.add(seg(0.12, -0.11, -0.05, 0.4, 0.8, 0.4));
+    dog.add(seg(-0.12, -0.11, 0.05, 0.4, 0.8, 0.4));
+    dog.add(seg(-0.12, -0.11, -0.05, 0.4, 0.8, 0.4));
+    dog.add(seg(-0.2, 0.1, 0, 0.35, 0.8, 0.35)); // 尾巴
+    dog.position.set(0, 1.12, 0.36);
+    dog.rotation.y = Math.PI / 2;
+    dog.visible = false;
+    group.add(dog);
+    group.userData.balloonDog = dog;
     const hat = new THREE.Mesh(
       new THREE.ConeGeometry(0.13, 0.34, 12),
       new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })

@@ -57,7 +57,8 @@ export const dayWeatherMethods = {
     this.moonGroup.visible = this.moonGroup.position.y > -4;
     // Rotate moon mesh continuously in the sky
     this.moonMesh.rotation.y += Math.max(dt, 0.016) * 0.35;
-    this.starField.rotation.y += dt * 0.012;
+    this.updateStarSky(dt);
+    this.skyTraffic.update(dt, this.dayProgress, this.currentWeather);
 
     // Keyframed atmosphere & lighting interpolation
     const keyframes = [

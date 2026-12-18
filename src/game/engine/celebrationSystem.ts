@@ -140,8 +140,8 @@ export const celebrationSystemMethods = {
     const kind = this.celebrationActive ?? this.getCelebrationKind();
     return {
       kind,
-      crowdReady: this.visitors.length >= CELEBRATION_MIN_VISITORS,
-      visitors: this.visitors.length,
+      crowdReady: this.getVisitorHeadcount() >= CELEBRATION_MIN_VISITORS,
+      visitors: this.getVisitorHeadcount(),
       active: this.celebrationActive !== null,
       cooldownLeft: Math.ceil(this.celebrationCooldown),
       cost: CELEBRATION_CONFIGS[kind].cost,
@@ -158,7 +158,7 @@ export const celebrationSystemMethods = {
     if (this.celebrationActive) return false;
     const kind = this.getCelebrationKind();
     const cfg = CELEBRATION_CONFIGS[kind];
-    if (this.visitors.length < CELEBRATION_MIN_VISITORS) {
+    if (this.getVisitorHeadcount() < CELEBRATION_MIN_VISITORS) {
       this.callbacks.onToast(`遊客要有 ${CELEBRATION_MIN_VISITORS} 位以上才能${cfg.button}`, 'warn');
       return false;
     }
@@ -182,7 +182,7 @@ export const celebrationSystemMethods = {
     this.celebrationFx = kind === 'fireworks' ? this.createFireworksFx() : this.createBalloonsFx();
     this.scene.add(this.celebrationFx.group);
     if (kind === 'balloons') this.soundEffects.playPartyHorn();
-    this.addDiary('party', `${cfg.icon} 遊客 ${this.visitors.length} 位的時候，園區放了${cfg.name}`);
+    this.addDiary('party', `${cfg.icon} 遊客 ${this.getVisitorHeadcount()} 位的時候，園區放了${cfg.name}`);
     this.callbacks.onToast(`${cfg.icon} ${cfg.name}開始了！`, 'success');
     this.recalcMetrics();
     return true;

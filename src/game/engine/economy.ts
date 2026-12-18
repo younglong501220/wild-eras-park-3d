@@ -174,7 +174,7 @@ export const economyMethods = {
     this.analyticsHistory.push({
       index: this.analyticsIndex++,
       timeLabel: this.formatClockLabel(this.dayProgress),
-      visitorCount: this.visitors.length,
+      visitorCount: this.getVisitorHeadcount(),
       totalRevenue: this.cumulativeRevenue,
       periodRevenue: this.intervalRevenue,
       satisfaction: this.satisfaction,
@@ -228,16 +228,16 @@ export const economyMethods = {
   // ===========================================================================
   // Floating 2D Popups Projection & Snapshot
   // ===========================================================================
-  spawnPopup(this: ParkEngine, worldPos: THREE.Vector3, text: string, variant: 'ticket' | 'shop'): void {
+  spawnPopup(this: ParkEngine, worldPos: THREE.Vector3, text: string, variant: 'ticket' | 'shop' | 'chat'): void {
     const pos = worldPos.clone();
-    pos.y += 1.45;
+    pos.y += variant === 'chat' ? 1.95 : 1.45;
     this.popups.push({
       id: this.nextId++,
       worldPos: pos,
       text,
       variant,
       age: 0,
-      duration: 1.5,
+      duration: variant === 'chat' ? 2.6 : 1.5,
     });
   },
   updatePopups(this: ParkEngine, dt: number): void {
@@ -298,12 +298,13 @@ export const economyMethods = {
       money: this.money,
       dinoCount: this.dinosaurs.length,
       uniqueSpeciesCount: new Set(this.dinosaurs.map((d) => d.type)).size,
-      visitorCount: this.visitors.length,
+      visitorCount: this.getVisitorHeadcount(),
       satisfaction: this.satisfaction,
       safetyRating: this.safetyRating,
       cleanlinessRating: this.cleanlinessRating,
       feedStock: this.feedStock,
       autoBuyFeed: this.autoBuyFeed,
+      clownAct: this.clownAct,
       litterCount: this.litter.length,
       fenceCount,
       facilityCounts,
@@ -328,6 +329,7 @@ export const economyMethods = {
         arenaWins: d.arenaWins,
         gx: d.gx,
         gz: d.gz,
+        bornDay: d.bornDay,
       })),
       activeTool: this.activeTool,
       selectedDinoType: this.selectedDinoType,
@@ -362,6 +364,7 @@ export const economyMethods = {
       progress: this.getProgressSnapshot(),
       celebration: this.getCelebrationSnapshot(),
       visitorMood: this.getVisitorMoodSnapshot(),
+      playerVisit: this.getPlayerVisitSnapshot(),
     };
 
     this.callbacks.onSnapshot(snap);

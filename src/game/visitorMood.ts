@@ -9,4 +9,6 @@ export const INITIAL_VISITOR_MOOD: VisitorMoodSnapshot = {
   dinoFans: 0,
   bothFans: 0,
   topThought: '',
+  families: 0,
+  kids: 0,
 };
